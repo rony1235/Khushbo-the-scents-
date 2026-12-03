@@ -1,0 +1,6 @@
+{
+  "name": "Khushboo — Scents That Defines Your Presence",
+  "description": "Luxury artisanal perfumes, concentrated royal attars, and signature gift combos crafted for modern presence across Bangladesh.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

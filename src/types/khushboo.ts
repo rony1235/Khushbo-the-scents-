@@ -1,0 +1,238 @@
+export type Language = 'en' | 'bn';
+
+export type ProductCategory = string;
+
+export type ScentFamily = 'oud-woody' | 'amber-spice' | 'floral-fresh' | 'signature-set';
+
+export type DiscountType = 'none' | 'percent' | 'flat';
+
+export type OrderStatus = 'Pending' | 'Confirmed' | 'Shipped' | 'Delivered' | 'Cancelled';
+
+export type ReviewStatus = 'pending' | 'approved' | 'rejected';
+
+export interface ProductSizeOption {
+  label: string;
+  labelBn: string;
+  price: number;
+  originalPrice?: number;
+  bottleScale: number;
+  vesselSubtitle: string;
+  vesselSubtitleBn: string;
+  image?: string;
+  // Admin-only inventory metrics (stripped from public API responses)
+  stock?: number;
+  sold?: number;
+  // Public-only availability boolean
+  inStock?: boolean;
+}
+
+export interface Product {
+  id: string;
+  slug: string;
+  name: string;
+  nameBn: string;
+  inspiredBy: string;
+  inspiredByBn: string;
+  category: ProductCategory;
+  scentFamily: ScentFamily;
+  notes: string;
+  notesBn: string;
+  description: string;
+  descriptionBn: string;
+  topNotes: string[];
+  heartNotes: string[];
+  baseNotes: string[];
+  longevity: string;
+  longevityBn: string;
+  projection: string;
+  projectionBn: string;
+  image: string;
+  customArt?: 'mind' | 'white-oudh';
+  badge?: string;
+  badgeBn?: string;
+  discountPercent?: number;
+  discountType?: DiscountType;
+  discountValue?: number;
+  isFreeDelivery?: boolean;
+  rating: number;
+  reviewCount: number;
+  isNewArrival?: boolean;
+  isBestseller?: boolean;
+  isFeatured?: boolean;
+  sizes: ProductSizeOption[];
+  defaultSizeIndex: number;
+}
+
+export interface HeroSlide {
+  id: string;
+  kicker: string;
+  kickerBn: string;
+  title: string;
+  titleBn: string;
+  subtitle: string;
+  subtitleBn: string;
+  ctaLabel: string;
+  ctaLabelBn: string;
+  targetProductId: string;
+  image: string;
+  bgColor?: string;
+}
+
+export interface UpcomingRelease {
+  id: string;
+  name: string;
+  nameBn: string;
+  kicker: string;
+  kickerBn: string;
+  subtitle: string;
+  subtitleBn: string;
+  notes: string;
+  notesBn: string;
+  releaseWindow: string;
+  releaseWindowBn: string;
+  image?: string;
+  customArt?: 'white-oudh';
+  visible?: boolean;
+}
+
+export interface Testimonial {
+  id: string;
+  quote: string;
+  quoteBn: string;
+  author: string;
+  city: string;
+  cityBn: string;
+  productName: string;
+  productNameBn: string;
+  productId: string;
+  productImage: string;
+  featured?: boolean;
+  rating?: number;
+  status?: ReviewStatus;
+  source?: 'admin' | 'customer';
+  userId?: string;
+  createdAt?: string;
+}
+
+export interface TestimonialsConfig {
+  lifestyleImage: string;
+  lifestyleProductId: string;
+  lifestyleCtaLabel: string;
+  lifestyleCtaLabelBn: string;
+  lifestyleReelLabel: string;
+  lifestyleReelLabelBn: string;
+  spotlightTitle: string;
+  spotlightTitleBn: string;
+  spotlightDescription: string;
+  spotlightDescriptionBn: string;
+}
+
+export interface CategoryCard {
+  id: ProductCategory;
+  label: string;
+  labelBn: string;
+  countText: string;
+  countTextBn: string;
+  image: string;
+}
+
+export interface CampaignConfig {
+  enabled: boolean;
+  navLabel: string;
+  navLabelBn: string;
+  title: string;
+  titleBn: string;
+  subtitle: string;
+  subtitleBn: string;
+  slides: HeroSlide[];
+  productIds: string[];
+}
+
+export interface SiteSettings {
+  whatsappNumber: string;
+  insideDhakaDeliveryFee: number;
+  outsideDhakaDeliveryFee: number;
+  freeDeliveryThreshold: number;
+  showUpcomingBanner: boolean;
+  address: string;
+  email: string;
+  phoneDisplay: string;
+  slogan: string;
+  sloganBn: string;
+}
+
+export interface CartItem {
+  productId: string;
+  sizeLabel: string;
+  quantity: number;
+}
+
+export interface OrderItemReceipt {
+  productId: string;
+  name: string;
+  nameBn: string;
+  sizeLabel: string;
+  quantity: number;
+  unitPrice: number;
+  originalUnitPrice?: number;
+  lineTotal: number;
+  image: string;
+  isFreeDelivery?: boolean;
+}
+
+export interface OrderRecord {
+  orderNumber: string;
+  invoiceNumber?: string;
+  invoiceGeneratedAt?: string;
+  createdAt: string;
+  status: OrderStatus;
+  customerName: string;
+  phone: string;
+  email?: string;
+  address: string;
+  city: string;
+  zone: 'inside-dhaka' | 'outside-dhaka';
+  paymentMethod: 'cod' | 'bkash' | 'nagad';
+  items: OrderItemReceipt[];
+  subtotal: number;
+  discountTotal?: number;
+  deliveryFee: number;
+  freeDeliveryApplied?: boolean;
+  total: number;
+  userId?: string;
+  stockDeducted?: boolean;
+}
+
+export interface SavedDeliveryAddress {
+  address: string;
+  city: string;
+  zone: 'inside-dhaka' | 'outside-dhaka';
+}
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  savedAddress?: SavedDeliveryAddress;
+  createdAt: string;
+}
+
+export interface LowStockVariant {
+  productId: string;
+  productName: string;
+  sizeLabel: string;
+  stock: number;
+  sold: number;
+  image: string;
+}
+
+export interface AdminAnalytics {
+  totalRevenue: number;
+  totalOrders: number;
+  totalUnitsSold: number;
+  pendingDeliveries: number;
+  pendingOrdersCount: number;
+  cancelledOrdersCount: number;
+  lowStockVariants: LowStockVariant[];
+}

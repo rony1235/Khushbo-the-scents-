@@ -1,0 +1,100 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Playfair Display", "Cormorant Garamond", "Noto Sans Bengali", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Bengali", system-ui, -apple-system, sans-serif;
+  --color-cream: #F5EFE6;
+  --color-emerald-deep: #0D2B22;
+  --color-peach-muted: #EAD8C8;
+  --color-charcoal: #121212;
+  --color-gold: #C8A464;
+}
+
+@layer base {
+  html,
+  body {
+    overflow-x: hidden;
+    max-width: 100%;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+  }
+
+  h1, h2, h3, .font-editorial {
+    font-family: var(--font-serif);
+    text-wrap: balance;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle Islamic geometric trellis line pattern for the Deep Emerald Bestsellers band & Cream sections */
+.emerald-geometric-bg {
+  background-color: #0D2B22;
+  background-image: url("data:image/svg+xml,%3Csvg width='120' height='120' viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23C8A464' stroke-opacity='0.11' stroke-width='0.8'%3E%3Ccircle cx='60' cy='60' r='44'/%3E%3Ccircle cx='60' cy='60' r='26'/%3E%3Cpath d='M60 4 L72 48 L116 60 L72 72 L60 116 L48 72 L4 60 L48 48 Z'/%3E%3Cpath d='M20 20 L60 36 L100 20 L84 60 L100 100 L60 84 L20 100 L36 60 Z'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 160px 160px;
+}
+
+.peach-ornament-bg {
+  background-color: #EAD8C8;
+  background-image: url("data:image/svg+xml,%3Csvg width='140' height='140' viewBox='0 0 140 140' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%238C6B4A' stroke-opacity='0.09' stroke-width='0.9'%3E%3Ccircle cx='70' cy='70' r='52'/%3E%3Ccircle cx='70' cy='70' r='34'/%3E%3Cpath d='M70 10 L84 56 L130 70 L84 84 L70 130 L56 84 L10 70 L56 56 Z'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+.cream-ornament-bg {
+  background-color: #F5EFE6;
+  background-image: url("data:image/svg+xml,%3Csvg width='160' height='160' viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%239C8364' stroke-opacity='0.06' stroke-width='0.8'%3E%3Ccircle cx='80' cy='80' r='60'/%3E%3Cpath d='M80 12 L96 64 L148 80 L96 96 L80 148 L64 96 L12 80 L64 64 Z'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 200px 200px;
+}
+
+/* Hide scrollbars cleanly in horizontal carousels while preserving scroll */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #121212 !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #khushboo-printable-invoice,
+  #khushboo-printable-invoice * {
+    visibility: visible !important;
+  }
+
+  #khushboo-printable-invoice {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    border: none !important;
+    overflow: visible !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}
+
