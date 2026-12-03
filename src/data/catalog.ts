@@ -1230,6 +1230,8 @@ export const DEFAULT_CATEGORIES: CategoryCard[] = [
 ];
 
 export const DEFAULT_CAMPAIGN: CampaignConfig = {
+  id: 'eid-offer',
+  slug: 'eid-offer',
   enabled: true,
   navLabel: 'Eid Offer',
   navLabelBn: 'ঈদ অফার',
@@ -1280,6 +1282,8 @@ export const DEFAULT_CAMPAIGN: CampaignConfig = {
     'space',
   ],
 };
+
+export const DEFAULT_CAMPAIGNS: CampaignConfig[] = [DEFAULT_CAMPAIGN];
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   whatsappNumber: '01410040796',

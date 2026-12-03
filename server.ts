@@ -4,6 +4,7 @@ import path from 'node:path';
 import express from 'express';
 import {
   DEFAULT_CAMPAIGN,
+  DEFAULT_CAMPAIGNS,
   DEFAULT_CATEGORIES,
   DEFAULT_SITE_SETTINGS,
   DEFAULT_TESTIMONIALS_META,
@@ -64,6 +65,7 @@ interface StoreData {
   testimonialsMeta: TestimonialsConfig;
   categories: CategoryCard[];
   campaign: CampaignConfig;
+  campaigns: CampaignConfig[];
   siteSettings: SiteSettings;
 }
 
@@ -115,6 +117,7 @@ function createInitialStore(): StoreData {
     testimonialsMeta: cloneDefault(DEFAULT_TESTIMONIALS_META),
     categories: cloneDefault(DEFAULT_CATEGORIES),
     campaign: cloneDefault(DEFAULT_CAMPAIGN),
+    campaigns: cloneDefault(DEFAULT_CAMPAIGNS),
     siteSettings: cloneDefault(DEFAULT_SITE_SETTINGS),
   };
 }
@@ -166,7 +169,7 @@ function ensureStore(): StoreData {
         ? parsed.categories
         : ((needsResave = true), cloneDefault(DEFAULT_CATEGORIES));
 
-    const campaign =
+    const legacyCampaign =
       parsed.campaign && typeof parsed.campaign === 'object'
         ? {
             ...cloneDefault(DEFAULT_CAMPAIGN),
@@ -179,6 +182,42 @@ function ensureStore(): StoreData {
               : cloneDefault(DEFAULT_CAMPAIGN.productIds),
           }
         : ((needsResave = true), cloneDefault(DEFAULT_CAMPAIGN));
+
+    const rawCampaignList =
+      Array.isArray(parsed.campaigns) && parsed.campaigns.length > 0
+        ? parsed.campaigns
+        : ((needsResave = true), [legacyCampaign]);
+
+    const seenCampSlugs = new Set<string>();
+    const campaigns: CampaignConfig[] = rawCampaignList.map((rawCamp, idx) => {
+      const baseTitle =
+        typeof rawCamp.navLabel === 'string' && rawCamp.navLabel.trim()
+          ? rawCamp.navLabel.trim()
+          : typeof rawCamp.title === 'string' && rawCamp.title.trim()
+          ? rawCamp.title.trim()
+          : `campaign-${idx + 1}`;
+      const rawSlug =
+        typeof rawCamp.slug === 'string' && rawCamp.slug.trim()
+          ? slugify(rawCamp.slug)
+          : slugify(baseTitle);
+      let uniqueSlug = rawSlug || `campaign-${idx + 1}`;
+      let suffix = 2;
+      while (seenCampSlugs.has(uniqueSlug)) {
+        uniqueSlug = `${rawSlug || 'campaign'}-${suffix++}`;
+      }
+      seenCampSlugs.add(uniqueSlug);
+      return {
+        ...cloneDefault(DEFAULT_CAMPAIGN),
+        ...rawCamp,
+        id: typeof rawCamp.id === 'string' && rawCamp.id.trim() ? rawCamp.id.trim() : uniqueSlug,
+        slug: uniqueSlug,
+        slides: Array.isArray(rawCamp.slides) && rawCamp.slides.length > 0
+          ? rawCamp.slides
+          : cloneDefault(DEFAULT_CAMPAIGN.slides),
+        productIds: Array.isArray(rawCamp.productIds) ? rawCamp.productIds : [],
+      };
+    });
+    const campaign = campaigns.find((c) => c.enabled) || campaigns[0] || legacyCampaign;
 
     const siteSettings =
       parsed.siteSettings && typeof parsed.siteSettings === 'object'
@@ -219,6 +258,7 @@ function ensureStore(): StoreData {
       testimonialsMeta,
       categories,
       campaign,
+      campaigns,
       siteSettings,
     };
 
@@ -690,7 +730,8 @@ async function createServer() {
       ),
       testimonialsMeta: store.testimonialsMeta,
       categories: store.categories,
-      campaign: store.campaign,
+      campaign: store.campaigns.find((c) => c.enabled) || store.campaigns[0] || store.campaign,
+      campaigns: store.campaigns,
       siteSettings: store.siteSettings,
     });
   });
@@ -1337,7 +1378,8 @@ async function createServer() {
       testimonials: store.testimonials,
       testimonialsMeta: store.testimonialsMeta,
       categories: store.categories,
-      campaign: store.campaign,
+      campaign: store.campaigns.find((c) => c.enabled) || store.campaigns[0] || store.campaign,
+      campaigns: store.campaigns,
       siteSettings: store.siteSettings,
       inquiries: store.inquiries,
       newsletterCount: store.newsletterSubscribers.length,
@@ -1550,53 +1592,137 @@ async function createServer() {
     res.json({ heroSlides: store.heroSlides });
   });
 
-  // Campaign Manager
+  // Multi-Campaign Manager (and backward-compatible single campaign route)
+  const sanitizeCampaignList = (
+    rawList: unknown[],
+    store: StoreData
+  ): CampaignConfig[] => {
+    const validProductSet = new Set(store.products.map((p) => p.id));
+    const seenSlugs = new Set<string>();
+    const results: CampaignConfig[] = [];
+
+    for (let idx = 0; idx < rawList.length; idx++) {
+      const item = rawList[idx];
+      if (!item || typeof item !== 'object') continue;
+      const c = item as Record<string, unknown>;
+      const navLabel =
+        typeof c.navLabel === 'string' && c.navLabel.trim()
+          ? c.navLabel.trim()
+          : 'Campaign Sale';
+      const title =
+        typeof c.title === 'string' && c.title.trim() ? c.title.trim() : navLabel;
+      const rawSlug = slugify(
+        typeof c.slug === 'string' && c.slug.trim() ? c.slug.trim() : navLabel
+      );
+      let uniqueSlug = rawSlug || `campaign-${idx + 1}`;
+      let suffix = 2;
+      while (seenSlugs.has(uniqueSlug)) {
+        uniqueSlug = `${rawSlug || 'campaign'}-${suffix++}`;
+      }
+      seenSlugs.add(uniqueSlug);
+
+      const rawSlides: unknown[] = Array.isArray(c.slides) ? c.slides : [];
+      const slides: HeroSlide[] = rawSlides
+        .filter((s): s is Record<string, unknown> => Boolean(s && typeof s === 'object'))
+        .map((s: Record<string, unknown>, sIdx: number) => ({
+          id:
+            typeof s.id === 'string' && s.id.trim()
+              ? s.id.trim()
+              : `camp-${uniqueSlug}-slide-${sIdx + 1}`,
+          kicker: typeof s.kicker === 'string' ? s.kicker.trim() : 'CAMPAIGN',
+          kickerBn: typeof s.kickerBn === 'string' ? s.kickerBn.trim() : 'ক্যাম্পেইন',
+          title:
+            typeof s.title === 'string' && s.title.trim() ? s.title.trim() : title,
+          titleBn:
+            typeof s.titleBn === 'string' ? s.titleBn.trim() : 'বিশেষ অফার',
+          subtitle: typeof s.subtitle === 'string' ? s.subtitle.trim() : '',
+          subtitleBn: typeof s.subtitleBn === 'string' ? s.subtitleBn.trim() : '',
+          ctaLabel:
+            typeof s.ctaLabel === 'string' && s.ctaLabel.trim()
+              ? s.ctaLabel.trim()
+              : 'Explore',
+          ctaLabelBn: typeof s.ctaLabelBn === 'string' ? s.ctaLabelBn.trim() : 'দেখুন',
+          targetProductId:
+            typeof s.targetProductId === 'string' ? s.targetProductId.trim() : '',
+          image: isSafeMediaUrl(s.image) || '/images/hero-creation.jpg',
+          bgColor:
+            typeof s.bgColor === 'string' && s.bgColor.trim()
+              ? s.bgColor.trim()
+              : undefined,
+          hideTextOverlay: Boolean(s.hideTextOverlay),
+        }));
+
+      const productIds = Array.isArray(c.productIds)
+        ? Array.from(
+            new Set(c.productIds.map((id) => String(id)).filter((id) => validProductSet.has(id)))
+          )
+        : [];
+
+      results.push({
+        id:
+          typeof c.id === 'string' && c.id.trim() ? c.id.trim() : uniqueSlug,
+        slug: uniqueSlug,
+        enabled: Boolean(c.enabled),
+        navLabel,
+        navLabelBn:
+          typeof c.navLabelBn === 'string' && c.navLabelBn.trim()
+            ? c.navLabelBn.trim()
+            : navLabel,
+        title,
+        titleBn:
+          typeof c.titleBn === 'string' && c.titleBn.trim()
+            ? c.titleBn.trim()
+            : title,
+        subtitle: typeof c.subtitle === 'string' ? c.subtitle.trim() : '',
+        subtitleBn: typeof c.subtitleBn === 'string' ? c.subtitleBn.trim() : '',
+        slides:
+          slides.length > 0 ? slides : cloneDefault(DEFAULT_CAMPAIGN.slides),
+        productIds,
+      });
+    }
+    return results;
+  };
+
+  app.put('/api/admin/campaigns', requireAdmin, (req, res) => {
+    const rawList = Array.isArray(req.body?.campaigns) ? req.body.campaigns : null;
+    if (!rawList) {
+      res.status(400).json({ error: 'Invalid campaigns list.' });
+      return;
+    }
+    const store = ensureStore();
+    const nextCampaigns = sanitizeCampaignList(rawList, store);
+    store.campaigns = nextCampaigns;
+    store.campaign =
+      nextCampaigns.find((c) => c.enabled) ||
+      nextCampaigns[0] ||
+      cloneDefault(DEFAULT_CAMPAIGN);
+    saveStore(store);
+    res.json({ campaigns: store.campaigns, campaign: store.campaign });
+  });
+
   app.put('/api/admin/campaign', requireAdmin, (req, res) => {
     const raw = req.body?.campaign;
     if (!raw || typeof raw !== 'object') {
       res.status(400).json({ error: 'Invalid campaign configuration.' });
       return;
     }
-    const c = raw as Record<string, unknown>;
-    const rawSlides: unknown[] = Array.isArray(c.slides) ? c.slides : [];
-    const slides: HeroSlide[] = rawSlides
-      .filter((s): s is Record<string, unknown> => Boolean(s && typeof s === 'object'))
-      .map((s: Record<string, unknown>, idx: number) => ({
-        id: typeof s.id === 'string' && s.id.trim() ? s.id.trim() : `camp-slide-${idx + 1}`,
-        kicker: typeof s.kicker === 'string' ? s.kicker.trim() : 'CAMPAIGN',
-        kickerBn: typeof s.kickerBn === 'string' ? s.kickerBn.trim() : 'ক্যাম্পেইন',
-        title: typeof s.title === 'string' && s.title.trim() ? s.title.trim() : 'Campaign Offer',
-        titleBn: typeof s.titleBn === 'string' ? s.titleBn.trim() : 'বিশেষ অফার',
-        subtitle: typeof s.subtitle === 'string' ? s.subtitle.trim() : '',
-        subtitleBn: typeof s.subtitleBn === 'string' ? s.subtitleBn.trim() : '',
-        ctaLabel: typeof s.ctaLabel === 'string' && s.ctaLabel.trim() ? s.ctaLabel.trim() : 'Explore',
-        ctaLabelBn: typeof s.ctaLabelBn === 'string' ? s.ctaLabelBn.trim() : 'দেখুন',
-        targetProductId: typeof s.targetProductId === 'string' ? s.targetProductId.trim() : '',
-        image: isSafeMediaUrl(s.image) || '/images/hero-creation.jpg',
-        bgColor: typeof s.bgColor === 'string' && s.bgColor.trim() ? s.bgColor.trim() : undefined,
-        hideTextOverlay: Boolean(s.hideTextOverlay),
-      }));
-
     const store = ensureStore();
-    const validProductSet = new Set(store.products.map((p) => p.id));
-    const productIds = Array.isArray(c.productIds)
-      ? Array.from(new Set(c.productIds.map((id) => String(id)).filter((id) => validProductSet.has(id))))
-      : [];
-
-    store.campaign = {
-      enabled: Boolean(c.enabled),
-      navLabel: typeof c.navLabel === 'string' && c.navLabel.trim() ? c.navLabel.trim() : 'Campaign Sale',
-      navLabelBn:
-        typeof c.navLabelBn === 'string' && c.navLabelBn.trim() ? c.navLabelBn.trim() : 'ক্যাম্পেইন অফার',
-      title: typeof c.title === 'string' && c.title.trim() ? c.title.trim() : 'Campaign Sale',
-      titleBn: typeof c.titleBn === 'string' ? c.titleBn.trim() : 'বিশেষ ক্যাম্পেইন',
-      subtitle: typeof c.subtitle === 'string' ? c.subtitle.trim() : '',
-      subtitleBn: typeof c.subtitleBn === 'string' ? c.subtitleBn.trim() : '',
-      slides: slides.length > 0 ? slides : store.campaign.slides,
-      productIds,
-    };
+    const [sanitized] = sanitizeCampaignList([raw], store);
+    if (!sanitized) {
+      res.status(400).json({ error: 'Invalid campaign configuration.' });
+      return;
+    }
+    const idx = store.campaigns.findIndex(
+      (c) => c.id === sanitized.id || c.slug === sanitized.slug
+    );
+    if (idx >= 0) {
+      store.campaigns[idx] = sanitized;
+    } else {
+      store.campaigns.unshift(sanitized);
+    }
+    store.campaign = sanitized;
     saveStore(store);
-    res.json({ campaign: store.campaign });
+    res.json({ campaign: sanitized, campaigns: store.campaigns });
   });
 
   // Upcoming Releases & Banner Visibility

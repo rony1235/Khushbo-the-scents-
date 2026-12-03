@@ -115,7 +115,7 @@ export const TestimonialsSection: React.FC<TestimonialsProps> = ({
             {featured && (
               <div className="rounded-2xl bg-[#1A1A1A] text-white p-5 sm:p-8 flex flex-col justify-between relative overflow-hidden">
                 <Quote className="w-8 h-8 sm:w-10 sm:h-10 text-white/10 absolute top-5 right-5" aria-hidden="true" />
-                <p className="font-editorial text-base sm:text-2xl leading-relaxed text-white/95 max-w-2xl mb-5 sm:mb-6">
+                <p className="text-base sm:text-xl leading-relaxed text-white/95 max-w-2xl mb-5 sm:mb-6">
                   {lang === 'en' ? featured.quote : featured.quoteBn || featured.quote}
                 </p>
                 <div className="pt-4 sm:pt-5 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
@@ -159,7 +159,7 @@ export const TestimonialsSection: React.FC<TestimonialsProps> = ({
                   key={item.id}
                   className="rounded-2xl bg-white p-5 sm:p-6 border border-[#121212]/8 flex flex-col justify-between shadow-[0_4px_20px_rgba(18,18,18,0.03)]"
                 >
-                  <p className="font-editorial text-[15px] sm:text-[17px] leading-relaxed text-[#121212]/90 mb-4 sm:mb-5">
+                  <p className="text-sm sm:text-[15px] leading-relaxed text-[#121212]/90 mb-4 sm:mb-5">
                     {lang === 'en' ? item.quote : item.quoteBn || item.quote}
                   </p>
                   <div className="pt-3.5 sm:pt-4 border-t border-[#121212]/8 flex items-center justify-between gap-2">
@@ -274,7 +274,7 @@ export const TrustBadgesSection: React.FC<{ lang: Language }> = ({ lang }) => {
             <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#F5EFE6] text-[#0D2B22] flex items-center justify-center mb-2.5 sm:mb-3.5">
               <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
-            <h3 className="text-xs sm:text-sm font-semibold text-[#121212] mb-1 leading-snug">{title}</h3>
+            <h3 className="font-sans text-xs sm:text-sm font-semibold text-[#121212] mb-1 leading-snug">{title}</h3>
             <p className="text-[11px] sm:text-xs text-[#121212]/60 leading-relaxed max-w-[230px]">{sub}</p>
           </div>
         ))}
@@ -371,6 +371,7 @@ interface FooterProps {
   siteSettings?: SiteSettings;
   categories?: CategoryCard[];
   campaign?: CampaignConfig;
+  campaigns?: CampaignConfig[];
   onSelectCategory: (cat: 'all' | ProductCategory) => void;
   onNavigate?: (path: string) => void;
   onOpenTrackOrder: () => void;
@@ -390,6 +391,7 @@ export const Footer: React.FC<FooterProps> = ({
   siteSettings = DEFAULT_SITE_SETTINGS,
   categories = DEFAULT_CATEGORIES,
   campaign,
+  campaigns,
   onSelectCategory,
   onNavigate,
   onOpenTrackOrder,
@@ -397,6 +399,9 @@ export const Footer: React.FC<FooterProps> = ({
 }) => {
   const t = COPY[lang];
   const [waOpen, setWaOpen] = useState(false);
+  const activeCampaigns = (campaigns && campaigns.length ? campaigns : campaign ? [campaign] : []).filter(
+    (c) => c.enabled
+  );
 
   const jumpToCategory = (cat: 'all' | ProductCategory) => {
     onSelectCategory(cat);
@@ -457,17 +462,18 @@ export const Footer: React.FC<FooterProps> = ({
                     </button>
                   </li>
                 ))}
-                {campaign?.enabled && onNavigate && (
-                  <li>
-                    <button
-                      type="button"
-                      onClick={() => onNavigate('/campaign')}
-                      className="text-[#C8A464] hover:text-white transition-colors cursor-pointer"
-                    >
-                      {lang === 'en' ? campaign.navLabel : campaign.navLabelBn}
-                    </button>
-                  </li>
-                )}
+                {onNavigate &&
+                  activeCampaigns.map((camp) => (
+                    <li key={camp.id || camp.slug}>
+                      <button
+                        type="button"
+                        onClick={() => onNavigate(`/campaign/${camp.slug}`)}
+                        className="text-[#C8A464] hover:text-white transition-colors cursor-pointer"
+                      >
+                        {lang === 'en' ? camp.navLabel : camp.navLabelBn || camp.navLabel}
+                      </button>
+                    </li>
+                  ))}
               </ul>
             </div>
 

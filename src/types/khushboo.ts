@@ -138,6 +138,8 @@ export interface CategoryCard {
 }
 
 export interface CampaignConfig {
+  id: string;
+  slug: string;
   enabled: boolean;
   navLabel: string;
   navLabelBn: string;

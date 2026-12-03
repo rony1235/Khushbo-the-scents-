@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import {
   Heart,
+  Megaphone,
   Menu,
   Package,
   Search,
-  ShoppingBag,
-  Sparkles,
+  ShoppingCart,
   User,
   X,
 } from 'lucide-react';
@@ -31,12 +31,12 @@ interface NavbarProps {
   wishlistCount: number;
   cartCount: number;
   user: AuthUser | null;
-  campaign?: CampaignConfig;
+  campaigns?: CampaignConfig[];
   currentPath: string;
   onNavigate: (path: string) => void;
   onOpenWishlist: () => void;
   onOpenCart: () => void;
-  onOpenAuth: () => void;
+  onOpenAuth: (mode?: 'login' | 'register') => void;
   onOpenTrackOrder: () => void;
 }
 
@@ -51,7 +51,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   wishlistCount,
   cartCount,
   user,
-  campaign,
+  campaigns = [],
   currentPath,
   onNavigate,
   onOpenWishlist,
@@ -62,28 +62,32 @@ export const Navbar: React.FC<NavbarProps> = ({
   const t = COPY[lang];
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const navCategoryLinks: ['all' | ProductCategory, string][] = [
-    ['all', t.navAll],
-    ...categories.map((cat): [ProductCategory, string] => [
-      cat.id,
-      lang === 'en' ? cat.label : cat.labelBn || cat.label,
-    ]),
-  ];
+  const [whatsNewActive, setWhatsNewActive] = useState(false);
 
-  const handleNavClick = (cat: 'all' | ProductCategory) => {
-    onSelectCategory(cat);
+  const activeCampaigns = campaigns.filter((c) => c.enabled);
+
+  const scrollToSection = (sectionId: string) => {
     setMobileMenuOpen(false);
     if (currentPath !== '/') {
       onNavigate('/');
       window.setTimeout(() => {
-        document.getElementById('all-fragrances')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 100);
+        document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 120);
       return;
     }
-    const el = document.getElementById('all-fragrances');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleWhatsNewClick = () => {
+    setWhatsNewActive(true);
+    onSelectCategory('all');
+    scrollToSection('new-arrivals');
+  };
+
+  const handleCategoryClick = (cat: 'all' | ProductCategory) => {
+    setWhatsNewActive(false);
+    onSelectCategory(cat);
+    scrollToSection('all-fragrances');
   };
 
   const handleSearchInput = (value: string) => {
@@ -98,217 +102,304 @@ export const Navbar: React.FC<NavbarProps> = ({
     }
   };
 
-  const handleCampaignClick = () => {
+  const handleCampaignClick = (slug: string) => {
     setMobileMenuOpen(false);
-    onNavigate('/campaign');
+    setWhatsNewActive(false);
+    onNavigate(`/campaign/${slug}`);
   };
 
-  const campaignEnabled = Boolean(campaign?.enabled);
-  const campaignLabel = lang === 'en' ? campaign?.navLabel || 'Campaign Sale' : campaign?.navLabelBn || 'ক্যাম্পেইন অফার';
-  const isCampaignRoute = currentPath === '/campaign';
+  const searchPlaceholder =
+    lang === 'en' ? 'Search perfumes, attar, gift sets.' : 'পারফিউম, আতর, গিফট সেট খুঁজুন।';
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#121212]/10 w-full max-w-full">
-        <div className="max-w-[1400px] mx-auto px-3 py-2.5 md:px-6 lg:px-10 md:py-0 md:h-16 flex items-center justify-between gap-2 md:gap-6">
-          {/* Left: Compact Khushboo Logo */}
+      <header className="sticky top-0 z-40 bg-white border-b border-neutral-200 w-full max-w-full">
+        {/* TOP ROW: Logo Left · Search + EN/বাংলা + Cart + Wishlist + Track Order + Sign In/Sign Up Right */}
+        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 py-2.5 md:py-3.5 flex items-center justify-between gap-2 md:gap-4">
+          {/* Left: Custom Khushboo Logo SVG */}
           <a
             href="/"
             onClick={(e) => {
               e.preventDefault();
+              setWhatsNewActive(false);
               if (currentPath !== '/') {
                 onNavigate('/');
               } else {
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }
             }}
-            className="flex items-center shrink-0 group focus:outline-none py-1"
+            className="flex items-center shrink-0 group focus:outline-none py-0.5"
             aria-label={t.brand}
           >
             <KhushbooLogo
-              className="h-8 sm:h-9 md:h-10 lg:h-11 w-auto text-[#212121] transition-opacity duration-200 group-hover:opacity-80"
+              className="h-9 sm:h-10 md:h-11 lg:h-12 w-auto text-[#212121] transition-opacity duration-200 group-hover:opacity-80"
               label={t.brand}
             />
           </a>
 
-          {/* Center (Desktop md+): Nav Links + Optional Campaign Link + Search Input */}
-          <div className="hidden md:flex flex-1 max-w-3xl items-center justify-center gap-4 lg:gap-5 min-w-0">
-            <nav className="hidden lg:flex items-center gap-4 xl:gap-5 text-[13px] font-medium text-[#121212]/70 shrink-0">
-              {navCategoryLinks.map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => handleNavClick(key)}
-                  className={`whitespace-nowrap shrink-0 py-1 border-b transition-colors cursor-pointer ${
-                    currentPath === '/' && activeCategory === key
-                      ? 'text-[#121212] border-[#121212]'
-                      : 'border-transparent hover:text-[#121212]'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-
-              {campaignEnabled && (
-                <button
-                  type="button"
-                  onClick={handleCampaignClick}
-                  className={`whitespace-nowrap shrink-0 px-3 py-1 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                    isCampaignRoute
-                      ? 'bg-[#0D2B22] text-[#EAD8C8] ring-1 ring-[#C8A464]'
-                      : 'bg-[#0D2B22]/10 text-[#0D2B22] hover:bg-[#0D2B22] hover:text-[#EAD8C8] border border-[#0D2B22]/20'
-                  }`}
-                >
-                  <Sparkles className="w-3 h-3 text-[#C8A464]" />
-                  <span>{campaignLabel}</span>
-                </button>
-              )}
-            </nav>
-
-            <div className="relative w-full max-w-[260px] xl:max-w-[290px]">
+          {/* Desktop Right Group (md+) */}
+          <div className="hidden md:flex items-center gap-2.5 lg:gap-3 shrink-0">
+            {/* 1. Rounded Search Input Pill */}
+            <div className="relative w-52 lg:w-72 xl:w-80">
               <Search
-                className="w-4 h-4 text-[#121212]/45 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-4 h-4 text-neutral-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => handleSearchInput(e.target.value)}
-                placeholder={t.searchPlaceholder}
-                aria-label={t.searchPlaceholder}
-                className="w-full h-9 pl-9 pr-8 rounded-full bg-[#F5EFE6]/85 border border-[#121212]/10 text-[13px] text-[#121212] placeholder:text-[#121212]/45 focus:outline-none focus:border-[#0D2B22] focus:bg-white transition-colors"
+                placeholder={searchPlaceholder}
+                aria-label={searchPlaceholder}
+                className="w-full rounded-full border border-neutral-200 bg-white pl-10 pr-8 py-2 text-sm text-[#121212] placeholder:text-neutral-400 focus:outline-none focus:border-[#0D2B22] transition-colors"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => onSearchChange('')}
                   aria-label="Clear search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#121212]/50 hover:text-[#121212] cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-[#121212] cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
-          </div>
 
-          {/* Right Controls: Mobile fits cleanly inside viewport without clipping */}
-          <div className="flex items-center gap-1.5 md:gap-2.5 shrink-0">
-            {/* Compact EN / বাং Toggle */}
+            {/* 2. Language Toggle Pill (EN / বাংলা) */}
             <div
-              className="inline-flex items-center p-0.5 rounded-full bg-[#F5EFE6] border border-[#121212]/10 shrink-0"
+              className="inline-flex items-center rounded-full border border-neutral-200 bg-white p-0.5 shrink-0"
               role="group"
               aria-label="Language switcher"
             >
               <button
                 type="button"
                 onClick={() => onToggleLang('en')}
-                className={`px-2 py-1 rounded-full text-[10.5px] md:text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                  lang === 'en' ? 'bg-[#121212] text-white' : 'text-[#121212]/70 hover:text-[#121212]'
+                className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                  lang === 'en' ? 'bg-[#161514] text-white' : 'text-neutral-600 hover:text-[#121212]'
                 }`}
               >
                 EN
               </button>
               <button
                 type="button"
+                lang="bn"
                 onClick={() => onToggleLang('bn')}
-                className={`px-2 py-1 rounded-full text-[10.5px] md:text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                  lang === 'bn' ? 'bg-[#121212] text-white' : 'text-[#121212]/70 hover:text-[#121212]'
+                className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                  lang === 'bn' ? 'bg-[#161514] text-white' : 'text-neutral-600 hover:text-[#121212]'
                 }`}
               >
-                বাং
+                বাংলা
               </button>
             </div>
 
-            {/* Mobile Search Toggle Button */}
-            <button
-              type="button"
-              onClick={() => setMobileSearchOpen((v) => !v)}
-              aria-label="Toggle search"
-              className="md:hidden w-8 h-8 rounded-full flex items-center justify-center text-[#121212] hover:bg-[#F5EFE6] transition-colors cursor-pointer shrink-0"
-            >
-              {mobileSearchOpen ? <X className="w-[17px] h-[17px]" /> : <Search className="w-[17px] h-[17px]" />}
-            </button>
-
-            {/* Desktop Track Order */}
-            <button
-              type="button"
-              onClick={onOpenTrackOrder}
-              className="hidden xl:inline-flex items-center px-2.5 py-1.5 text-xs font-medium text-[#121212]/75 hover:text-[#121212] whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              {t.trackOrder}
-            </button>
-
-            {/* Desktop Wishlist */}
-            <button
-              type="button"
-              onClick={onOpenWishlist}
-              aria-label={t.yourWishlist}
-              className="hidden md:flex relative w-9 h-9 rounded-full items-center justify-center text-[#121212] hover:bg-[#F5EFE6] transition-colors cursor-pointer shrink-0"
-            >
-              <Heart className="w-[18px] h-[18px]" />
-              {wishlistCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-[#0D2B22] text-white text-[10px] font-semibold flex items-center justify-center tabular-nums">
-                  {wishlistCount}
-                </span>
-              )}
-            </button>
-
-            {/* Cart Button (Mobile & Desktop) */}
+            {/* 3. Cart Pill Button */}
             <button
               type="button"
               onClick={onOpenCart}
               aria-label={t.yourBag}
-              className="relative w-8 h-8 md:w-auto md:px-3 md:h-9 rounded-full flex items-center justify-center gap-1.5 text-[#121212] hover:bg-[#F5EFE6] transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-white hover:bg-neutral-50 px-4 py-2 text-sm font-medium text-[#121212] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <ShoppingBag className="w-[17px] h-[17px] md:w-[18px] md:h-[18px]" />
-              <span className="hidden md:inline text-xs font-medium whitespace-nowrap">
-                {lang === 'en' ? 'Cart' : 'ব্যাগ'}
-              </span>
+              <ShoppingCart className="w-4 h-4 text-[#121212]" />
+              <span>{lang === 'en' ? 'Cart' : 'ব্যাগ'}</span>
               {cartCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 md:static min-w-[16px] h-[16px] md:min-w-[18px] md:h-[18px] px-1 rounded-full bg-[#121212] text-white text-[9.5px] md:text-[10px] font-semibold flex items-center justify-center tabular-nums">
+                <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#161514] text-white text-[10px] font-semibold flex items-center justify-center tabular-nums">
                   {cartCount}
                 </span>
               )}
             </button>
 
-            {/* Desktop Sign In / My Account */}
+            {/* 4. Wishlist Heart Icon & Track Order Link */}
             <button
               type="button"
-              onClick={() => (user ? onNavigate('/profile') : onOpenAuth())}
-              className={`hidden md:inline-flex items-center gap-1.5 h-9 px-4 rounded-full text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                currentPath === '/profile'
-                  ? 'bg-[#0D2B22] text-[#EAD8C8] ring-1 ring-[#C8A464]'
-                  : 'bg-[#121212] text-white hover:bg-[#0D2B22]'
-              }`}
+              onClick={onOpenWishlist}
+              aria-label={t.yourWishlist}
+              title={t.yourWishlist}
+              className="relative w-9 h-9 rounded-full border border-neutral-200 bg-white hover:bg-neutral-50 flex items-center justify-center text-[#121212] transition-colors shrink-0 cursor-pointer"
             >
-              <User className="w-3.5 h-3.5" />
-              <span className="max-w-[140px] truncate">
-                {user
-                  ? lang === 'en'
-                    ? 'My Account / Orders'
-                    : 'আমার অ্যাকাউন্ট'
-                  : t.signIn}
-              </span>
+              <Heart className="w-4 h-4" />
+              {wishlistCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[#0D2B22] text-white text-[10px] font-semibold flex items-center justify-center tabular-nums">
+                  {wishlistCount}
+                </span>
+              )}
             </button>
 
-            {/* Mobile Hamburger Menu Button */}
+            <button
+              type="button"
+              onClick={onOpenTrackOrder}
+              className="hidden xl:inline-flex items-center px-1.5 py-1.5 text-sm font-medium text-neutral-700 hover:text-[#121212] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            >
+              {t.trackOrder}
+            </button>
+
+            {/* 5. Account Controls: Sign In + Sign Up (logged out) OR My Profile (logged in) */}
+            {user ? (
+              <button
+                type="button"
+                onClick={() => onNavigate('/profile')}
+                className={`inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  currentPath === '/profile'
+                    ? 'bg-[#0D2B22] text-[#EAD8C8] ring-1 ring-[#C8A464]'
+                    : 'bg-[#161514] hover:bg-[#0D2B22] text-white'
+                }`}
+              >
+                <User className="w-3.5 h-3.5" />
+                <span>{lang === 'en' ? 'My Profile' : 'আমার প্রোফাইল'}</span>
+              </button>
+            ) : (
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onOpenAuth('login')}
+                  className="px-2 py-1.5 text-sm font-medium text-[#121212]/85 hover:text-[#121212] whitespace-nowrap cursor-pointer transition-colors"
+                >
+                  {t.signIn}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenAuth('register')}
+                  className="bg-[#161514] hover:bg-[#0D2B22] text-white rounded-full px-5 py-2 text-sm font-medium whitespace-nowrap cursor-pointer transition-colors"
+                >
+                  {lang === 'en' ? 'Sign Up' : 'সাইন আপ'}
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Mobile Compact Controls (< 768px) */}
+          <div className="flex md:hidden items-center gap-1.5 shrink-0">
+            <div
+              className="inline-flex items-center p-0.5 rounded-full border border-neutral-200 bg-white shrink-0"
+              role="group"
+              aria-label="Language switcher"
+            >
+              <button
+                type="button"
+                onClick={() => onToggleLang('en')}
+                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                  lang === 'en' ? 'bg-[#161514] text-white' : 'text-neutral-600'
+                }`}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                lang="bn"
+                onClick={() => onToggleLang('bn')}
+                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                  lang === 'bn' ? 'bg-[#161514] text-white' : 'text-neutral-600'
+                }`}
+              >
+                বাংলা
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setMobileSearchOpen((v) => !v)}
+              aria-label="Toggle search"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[#121212] hover:bg-neutral-100 transition-colors cursor-pointer shrink-0"
+            >
+              {mobileSearchOpen ? <X className="w-[17px] h-[17px]" /> : <Search className="w-[17px] h-[17px]" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenCart}
+              aria-label={t.yourBag}
+              className="relative w-8 h-8 rounded-full flex items-center justify-center text-[#121212] hover:bg-neutral-100 transition-colors cursor-pointer shrink-0"
+            >
+              <ShoppingCart className="w-[17px] h-[17px]" />
+              {cartCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#161514] text-white text-[9.5px] font-semibold flex items-center justify-center tabular-nums">
+                  {cartCount}
+                </span>
+              )}
+            </button>
+
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open menu"
-              className="md:hidden w-8 h-8 rounded-full flex items-center justify-center text-[#121212] hover:bg-[#F5EFE6] transition-colors cursor-pointer shrink-0"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[#121212] hover:bg-neutral-100 transition-colors cursor-pointer shrink-0"
             >
               <Menu className="w-[18px] h-[18px]" />
             </button>
           </div>
         </div>
 
+        {/* BOTTOM NAVIGATION ROW (Desktop md+): What's New + Dynamic Categories + Active Campaign Badges */}
+        <div className="hidden md:block border-t border-neutral-100 bg-white">
+          <nav
+            aria-label="Primary Collections"
+            className="max-w-7xl mx-auto px-6 py-2.5 flex items-center gap-7 overflow-x-auto no-scrollbar"
+          >
+            <button
+              type="button"
+              onClick={handleWhatsNewClick}
+              className={`whitespace-nowrap shrink-0 text-[15px] font-medium py-0.5 border-b-2 transition-colors cursor-pointer ${
+                currentPath === '/' && whatsNewActive
+                  ? 'text-[#121212] border-[#121212]'
+                  : 'text-neutral-700 border-transparent hover:text-[#121212]'
+              }`}
+            >
+              {lang === 'en' ? "What's New" : 'নতুন এসেছে'}
+            </button>
+
+            {categories.map((cat) => {
+              const label = lang === 'en' ? cat.label : cat.labelBn || cat.label;
+              const isActive = currentPath === '/' && !whatsNewActive && activeCategory === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => handleCategoryClick(cat.id)}
+                  className={`whitespace-nowrap shrink-0 text-[15px] font-medium py-0.5 border-b-2 transition-colors cursor-pointer ${
+                    isActive
+                      ? 'text-[#121212] border-[#121212]'
+                      : 'text-neutral-700 border-transparent hover:text-[#121212]'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+
+            {/* Active Campaign Espresso Pills with Gold CAMPAIGN Inner Badge */}
+            {activeCampaigns.map((camp) => {
+              const isCurrent =
+                currentPath === `/campaign/${camp.slug}` ||
+                (currentPath === '/campaign' && camp.slug === activeCampaigns[0]?.slug);
+              const campLabel =
+                lang === 'en'
+                  ? camp.navLabel || camp.title
+                  : camp.navLabelBn || camp.titleBn || camp.navLabel;
+              return (
+                <button
+                  key={camp.id || camp.slug}
+                  type="button"
+                  onClick={() => handleCampaignClick(camp.slug)}
+                  className={`bg-[#3B2618] hover:bg-[#2a1b11] text-white rounded-lg px-3 py-1.5 flex items-center gap-2 shrink-0 whitespace-nowrap text-sm font-medium transition-all cursor-pointer ${
+                    isCurrent ? 'ring-2 ring-[#E6C280] ring-offset-1' : ''
+                  }`}
+                >
+                  <span className="bg-[#E6C280] text-[#2A1A10] text-[10px] font-bold px-1.5 py-0.5 rounded inline-flex items-center gap-1 uppercase tracking-wide leading-none">
+                    <Megaphone className="w-3 h-3 shrink-0" />
+                    <span>{lang === 'en' ? 'CAMPAIGN' : 'ক্যাম্পেইন'}</span>
+                  </span>
+                  <span>{campLabel}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
         {/* Expandable Mobile Search Bar Dropdown */}
         {mobileSearchOpen && (
-          <div className="md:hidden px-3 pb-3 pt-1 bg-white border-t border-[#121212]/8">
+          <div className="md:hidden px-3 pb-3 pt-1 bg-white border-t border-neutral-100">
             <div className="relative w-full">
               <Search
-                className="w-4 h-4 text-[#121212]/45 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               />
               <input
@@ -316,16 +407,16 @@ export const Navbar: React.FC<NavbarProps> = ({
                 autoFocus
                 value={searchQuery}
                 onChange={(e) => handleSearchInput(e.target.value)}
-                placeholder={t.searchPlaceholder}
-                aria-label={t.searchPlaceholder}
-                className="w-full h-10 pl-9 pr-9 rounded-full bg-[#F5EFE6] border border-[#121212]/10 text-sm text-[#121212] placeholder:text-[#121212]/45 focus:outline-none focus:border-[#0D2B22]"
+                placeholder={searchPlaceholder}
+                aria-label={searchPlaceholder}
+                className="w-full h-10 pl-9 pr-9 rounded-full bg-neutral-50 border border-neutral-200 text-sm text-[#121212] placeholder:text-neutral-400 focus:outline-none focus:border-[#0D2B22]"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => onSearchChange('')}
                   aria-label="Clear search"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#121212]/50 hover:text-[#121212] cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-[#121212] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -347,7 +438,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             className="w-[82%] max-w-xs bg-white h-full flex flex-col justify-between shadow-2xl p-5 overflow-y-auto"
           >
             <div>
-              <div className="flex items-center justify-between pb-4 border-b border-[#121212]/10">
+              <div className="flex items-center justify-between pb-4 border-b border-neutral-200">
                 <KhushbooLogo className="h-8 w-auto text-[#212121]" label={t.brand} />
                 <button
                   type="button"
@@ -359,49 +450,76 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </button>
               </div>
 
-              {campaignEnabled && (
-                <div className="mt-4">
-                  <button
-                    type="button"
-                    onClick={handleCampaignClick}
-                    className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
-                      isCampaignRoute
-                        ? 'bg-[#0D2B22] text-[#EAD8C8]'
-                        : 'bg-[#0D2B22]/10 text-[#0D2B22] border border-[#0D2B22]/20'
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      <Sparkles className="w-4 h-4 text-[#C8A464]" />
-                      <span>{campaignLabel}</span>
-                    </span>
-                    <span className="text-[10px] uppercase tracking-wider text-[#C8A464]">
-                      {lang === 'en' ? 'Live' : 'চলছে'}
-                    </span>
-                  </button>
+              {activeCampaigns.length > 0 && (
+                <div className="mt-4 space-y-2">
+                  {activeCampaigns.map((camp) => {
+                    const campLabel =
+                      lang === 'en'
+                        ? camp.navLabel || camp.title
+                        : camp.navLabelBn || camp.titleBn || camp.navLabel;
+                    return (
+                      <button
+                        key={camp.id || camp.slug}
+                        type="button"
+                        onClick={() => handleCampaignClick(camp.slug)}
+                        className="w-full bg-[#3B2618] hover:bg-[#2a1b11] text-white rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-sm font-medium cursor-pointer"
+                      >
+                        <span className="inline-flex items-center gap-2 min-w-0">
+                          <span className="bg-[#E6C280] text-[#2A1A10] text-[9.5px] font-bold px-1.5 py-0.5 rounded inline-flex items-center gap-1 uppercase shrink-0">
+                            <Megaphone className="w-2.5 h-2.5" />
+                            <span>{lang === 'en' ? 'CAMPAIGN' : 'ক্যাম্পেইন'}</span>
+                          </span>
+                          <span className="truncate">{campLabel}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
 
-              <p className="text-[11px] uppercase tracking-[0.16em] text-[#121212]/50 font-semibold mt-5 mb-2.5">
+              <p className="text-[11px] uppercase tracking-[0.16em] text-neutral-500 font-semibold mt-5 mb-2.5">
                 {lang === 'en' ? 'Collections' : 'কালেকশন'}
               </p>
               <div className="space-y-1">
-                {navCategoryLinks.map(([key, label]) => (
+                <button
+                  type="button"
+                  onClick={handleWhatsNewClick}
+                  className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
+                    currentPath === '/' && whatsNewActive
+                      ? 'bg-[#0D2B22] text-white'
+                      : 'text-[#121212] hover:bg-[#F5EFE6]'
+                  }`}
+                >
+                  {lang === 'en' ? "What's New" : 'নতুন এসেছে'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleCategoryClick('all')}
+                  className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
+                    currentPath === '/' && !whatsNewActive && activeCategory === 'all'
+                      ? 'bg-[#0D2B22] text-white'
+                      : 'text-[#121212] hover:bg-[#F5EFE6]'
+                  }`}
+                >
+                  {t.navAll}
+                </button>
+                {categories.map((cat) => (
                   <button
-                    key={key}
+                    key={cat.id}
                     type="button"
-                    onClick={() => handleNavClick(key)}
+                    onClick={() => handleCategoryClick(cat.id)}
                     className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
-                      currentPath === '/' && activeCategory === key
+                      currentPath === '/' && !whatsNewActive && activeCategory === cat.id
                         ? 'bg-[#0D2B22] text-white'
                         : 'text-[#121212] hover:bg-[#F5EFE6]'
                     }`}
                   >
-                    {label}
+                    {lang === 'en' ? cat.label : cat.labelBn || cat.label}
                   </button>
                 ))}
               </div>
 
-              <p className="text-[11px] uppercase tracking-[0.16em] text-[#121212]/50 font-semibold mt-6 mb-2.5">
+              <p className="text-[11px] uppercase tracking-[0.16em] text-neutral-500 font-semibold mt-6 mb-2.5">
                 {lang === 'en' ? 'Services' : 'সেবা'}
               </p>
               <div className="space-y-1">
@@ -440,29 +558,44 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             </div>
 
-            <div className="pt-4 border-t border-[#121212]/10 space-y-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  if (user) {
+            <div className="pt-4 border-t border-neutral-200 space-y-2.5">
+              {user ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
                     onNavigate('/profile');
-                  } else {
-                    onOpenAuth();
-                  }
-                }}
-                className="w-full h-11 rounded-full bg-[#121212] text-white text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <User className="w-4 h-4" />
-                <span>
-                  {user
-                    ? lang === 'en'
-                      ? `${user.name.split(' ')[0]} · My Account / Orders`
-                      : `${user.name.split(' ')[0]} · আমার অ্যাকাউন্ট`
-                    : t.signIn}
-                </span>
-              </button>
-              <p className="text-[11px] text-center text-[#121212]/55">{t.slogan}</p>
+                  }}
+                  className="w-full h-11 rounded-full bg-[#161514] text-white text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <User className="w-4 h-4" />
+                  <span>{lang === 'en' ? 'My Profile' : 'আমার প্রোফাইল'}</span>
+                </button>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onOpenAuth('login');
+                    }}
+                    className="h-10 rounded-full border border-neutral-300 text-[#121212] text-sm font-medium cursor-pointer"
+                  >
+                    {t.signIn}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onOpenAuth('register');
+                    }}
+                    className="h-10 rounded-full bg-[#161514] text-white text-sm font-medium cursor-pointer"
+                  >
+                    {lang === 'en' ? 'Sign Up' : 'সাইন আপ'}
+                  </button>
+                </div>
+              )}
+              <p className="text-[11px] text-center text-neutral-500">{t.slogan}</p>
             </div>
           </nav>
         </div>

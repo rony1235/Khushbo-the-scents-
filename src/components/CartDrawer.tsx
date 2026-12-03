@@ -353,7 +353,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     <div className="flex-1 min-w-0 flex flex-col justify-between">
                       <div>
                         <div className="flex items-start justify-between gap-2">
-                          <h3 className="text-sm font-semibold text-[#121212] truncate">
+                          <h3 className="font-sans text-sm font-semibold text-[#121212] truncate">
                             {lang === 'en' ? product.name : product.nameBn}
                           </h3>
                           <button

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   DEFAULT_CAMPAIGN,
+  DEFAULT_CAMPAIGNS,
   DEFAULT_CATEGORIES,
   DEFAULT_SITE_SETTINGS,
   DEFAULT_TESTIMONIALS_META,
@@ -63,7 +64,7 @@ function getOrCreateClientKey(): string {
 function normalizePath(raw: string): string {
   const trimmed = raw.replace(/\/+$/, '') || '/';
   if (trimmed === '/admin' || trimmed.startsWith('/admin/')) return '/admin';
-  if (trimmed === '/campaign' || trimmed.startsWith('/campaign/')) return '/campaign';
+  if (trimmed === '/campaign' || trimmed.startsWith('/campaign/')) return trimmed;
   if (trimmed === '/profile' || trimmed.startsWith('/profile/')) return '/profile';
   if (trimmed === '/refund-policy') return '/refund-policy';
   if (trimmed === '/privacy-policy') return '/privacy-policy';
@@ -91,7 +92,7 @@ export default function App() {
   const [testimonialsMeta, setTestimonialsMeta] =
     useState<TestimonialsConfig>(DEFAULT_TESTIMONIALS_META);
   const [categories, setCategories] = useState<CategoryCard[]>(DEFAULT_CATEGORIES);
-  const [campaign, setCampaign] = useState<CampaignConfig>(DEFAULT_CAMPAIGN);
+  const [campaigns, setCampaigns] = useState<CampaignConfig[]>(DEFAULT_CAMPAIGNS);
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -112,10 +113,19 @@ export default function App() {
   const [inspectedProduct, setInspectedProduct] = useState<Product | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [wishlistOpen, setWishlistOpen] = useState(false);
-  const [authModal, setAuthModal] = useState<{ open: boolean; tab: 'account' | 'track' }>({
+  const [authModal, setAuthModal] = useState<{
+    open: boolean;
+    tab: 'account' | 'track';
+    authMode: 'login' | 'register';
+  }>({
     open: false,
     tab: 'account',
+    authMode: 'login',
   });
+
+  useEffect(() => {
+    document.documentElement.lang = lang === 'bn' ? 'bn' : 'en';
+  }, [lang]);
 
   const navigate = useCallback((path: string) => {
     const next = normalizePath(path);
@@ -148,7 +158,11 @@ export default function App() {
         if (Array.isArray(data?.categories) && data.categories.length) {
           setCategories(data.categories);
         }
-        if (data?.campaign) setCampaign(data.campaign);
+        if (Array.isArray(data?.campaigns) && data.campaigns.length) {
+          setCampaigns(data.campaigns);
+        } else if (data?.campaign) {
+          setCampaigns([data.campaign]);
+        }
         if (data?.siteSettings) setSiteSettings(data.siteSettings);
       })
       .catch(() => {
@@ -278,8 +292,25 @@ export default function App() {
     return <AdminPage onNavigate={navigate} onStorefrontSync={refreshCatalog} />;
   }
 
+  const isCampaignRoute =
+    currentPath === '/campaign' || currentPath.startsWith('/campaign/');
+  const requestedCampaignSlug = currentPath.startsWith('/campaign/')
+    ? currentPath.slice('/campaign/'.length).split('/')[0]
+    : '';
+  const resolvedCampaign =
+    (requestedCampaignSlug
+      ? campaigns.find((c) => c.slug === requestedCampaignSlug)
+      : undefined) ||
+    campaigns.find((c) => c.enabled) ||
+    campaigns[0] ||
+    DEFAULT_CAMPAIGN;
+
   return (
-    <div id="top" className="min-h-screen flex flex-col bg-white text-[#121212] overflow-x-hidden max-w-full">
+    <div
+      id="top"
+      lang={lang}
+      className="min-h-screen flex flex-col bg-white text-[#121212] overflow-x-hidden max-w-full"
+    >
       <Navbar
         lang={lang}
         onToggleLang={setLang}
@@ -291,13 +322,17 @@ export default function App() {
         wishlistCount={wishlist.length}
         cartCount={cartCount}
         user={user}
-        campaign={campaign}
+        campaigns={campaigns}
         currentPath={currentPath}
         onNavigate={navigate}
         onOpenWishlist={() => setWishlistOpen(true)}
         onOpenCart={() => setCartOpen(true)}
-        onOpenAuth={() => setAuthModal({ open: true, tab: 'account' })}
-        onOpenTrackOrder={() => setAuthModal({ open: true, tab: 'track' })}
+        onOpenAuth={(mode = 'login') =>
+          setAuthModal({ open: true, tab: 'account', authMode: mode })
+        }
+        onOpenTrackOrder={() =>
+          setAuthModal({ open: true, tab: 'track', authMode: 'login' })
+        }
       />
 
       {currentPath === '/profile' ? (
@@ -316,16 +351,18 @@ export default function App() {
             onBackToStore={() => navigate('/')}
           />
         </main>
-      ) : currentPath === '/campaign' ? (
+      ) : isCampaignRoute ? (
         <main className="flex-1">
           <CampaignPage
-            campaign={campaign}
+            campaign={resolvedCampaign}
+            campaigns={campaigns}
             products={products}
             lang={lang}
             wishlist={wishlist}
             onToggleWishlist={handleToggleWishlist}
             onAddToCart={handleAddToCart}
             onInspect={setInspectedProduct}
+            onSelectCampaign={(slug) => navigate(`/campaign/${slug}`)}
             onBackToStore={() => navigate('/')}
           />
         </main>
@@ -448,11 +485,15 @@ export default function App() {
         lang={lang}
         siteSettings={siteSettings}
         categories={categories}
-        campaign={campaign}
+        campaigns={campaigns}
         onSelectCategory={setActiveCategory}
         onNavigate={navigate}
-        onOpenTrackOrder={() => setAuthModal({ open: true, tab: 'track' })}
-        onOpenAuth={() => setAuthModal({ open: true, tab: 'account' })}
+        onOpenTrackOrder={() =>
+          setAuthModal({ open: true, tab: 'track', authMode: 'login' })
+        }
+        onOpenAuth={() =>
+          setAuthModal({ open: true, tab: 'account', authMode: 'login' })
+        }
       />
 
       {/* Interactive Modals & Slide-Over Drawers */}
@@ -498,6 +539,7 @@ export default function App() {
       <AuthAndTrackModal
         open={authModal.open}
         initialTab={authModal.tab}
+        initialAuthMode={authModal.authMode}
         onClose={() => setAuthModal((prev) => ({ ...prev, open: false }))}
         lang={lang}
         user={user}

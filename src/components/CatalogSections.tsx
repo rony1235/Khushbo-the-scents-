@@ -242,7 +242,10 @@ export const NewArrivalsSection: React.FC<SharedGridProps> = ({
   };
 
   return (
-    <section className="bg-[#F5EFE6] border-t border-[#121212]/8 py-10 sm:py-14 md:py-16 px-4 sm:px-6 lg:px-10">
+    <section
+      id="new-arrivals"
+      className="scroll-mt-28 bg-[#F5EFE6] border-t border-[#121212]/8 py-10 sm:py-14 md:py-16 px-4 sm:px-6 lg:px-10"
+    >
       <div className="max-w-[1400px] mx-auto">
         <div className="flex items-end justify-between gap-3 mb-6 sm:mb-8">
           <div className="min-w-0">

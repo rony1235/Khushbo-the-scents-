@@ -4,8 +4,10 @@ import {
   ArrowUp,
   Check,
   CheckCircle2,
+  Copy,
   ExternalLink,
   EyeOff,
+  Megaphone,
   Plus,
   Save,
   Sparkles,
@@ -268,51 +270,168 @@ const SlideListEditor: React.FC<SlideListEditorProps> = ({
 };
 
 /* ========================================================================= */
-/* 1. CAMPAIGN SALE BUILDER                                                  */
+/* 1. MULTI-CAMPAIGN SALE BUILDER                                            */
 /* ========================================================================= */
 
+function toCampaignSlug(input: string): string {
+  return (
+    input
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'campaign'
+  );
+}
+
+function makeUniqueSlug(base: string, existing: CampaignConfig[], excludeId?: string): string {
+  const cleanBase = toCampaignSlug(base);
+  const used = new Set(existing.filter((c) => c.id !== excludeId).map((c) => c.slug));
+  if (!used.has(cleanBase)) return cleanBase;
+  let counter = 2;
+  while (used.has(`${cleanBase}-${counter}`)) {
+    counter += 1;
+  }
+  return `${cleanBase}-${counter}`;
+}
+
 export const AdminCampaignEditor: React.FC<{
-  campaign: CampaignConfig;
+  campaigns: CampaignConfig[];
   products: Product[];
   adminToken: string;
   onSaved: () => void;
-  onNavigateCampaign: () => void;
-}> = ({ campaign: initialCampaign, products, adminToken, onSaved, onNavigateCampaign }) => {
-  const [form, setForm] = useState<CampaignConfig>(() =>
-    JSON.parse(JSON.stringify(initialCampaign))
+  onNavigateCampaign: (slug: string) => void;
+}> = ({ campaigns: initialCampaigns, products, adminToken, onSaved, onNavigateCampaign }) => {
+  const [campaignsList, setCampaignsList] = useState<CampaignConfig[]>(() =>
+    JSON.parse(JSON.stringify(initialCampaigns))
   );
+  const [selectedId, setSelectedId] = useState<string>(
+    () => initialCampaigns[0]?.id || ''
+  );
+  const [slugLockedIds, setSlugLockedIds] = useState<Record<string, boolean>>({});
   const [filterText, setFilterText] = useState('');
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState('');
+  const [errorNotice, setErrorNotice] = useState('');
+
+  const selected =
+    campaignsList.find((c) => c.id === selectedId) || campaignsList[0] || null;
+
+  const updateSelected = (patch: Partial<CampaignConfig>) => {
+    if (!selected) return;
+    setCampaignsList((prev) =>
+      prev.map((c) => (c.id === selected.id ? { ...c, ...patch } : c))
+    );
+  };
+
+  const handleToggleHeader = (id: string) => {
+    setCampaignsList((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, enabled: !c.enabled } : c))
+    );
+  };
+
+  const handleCreateCampaign = () => {
+    const newId = `camp-${Date.now()}`;
+    const slug = makeUniqueSlug('new-campaign', campaignsList);
+    const created: CampaignConfig = {
+      id: newId,
+      slug,
+      enabled: true,
+      navLabel: 'Flash Sale',
+      navLabelBn: 'ফ্ল্যাশ সেল',
+      title: 'Signature Flash Sale',
+      titleBn: 'সিগনেচার ফ্ল্যাশ সেল',
+      subtitle: 'Handpicked fragrances & gift sets with limited-time seasonal savings.',
+      subtitleBn: 'সীমিত সময়ের বিশেষ অফারে বাছাইকৃত সুবাস ও গিফট সেট।',
+      slides: [
+        {
+          id: `camp-slide-${Date.now()}`,
+          kicker: 'LIMITED OFFER',
+          kickerBn: 'সীমিত সময়ের অফার',
+          title: 'Signature Flash Sale',
+          titleBn: 'সিগনেচার ফ্ল্যাশ সেল',
+          subtitle: 'Handpicked attars and perfumes crafted for unforgettable presence.',
+          subtitleBn: 'দীর্ঘস্থায়ী সুবাসে সজ্জিত বিশেষ কালেকশন।',
+          ctaLabel: 'Explore Sale',
+          ctaLabelBn: 'অফার দেখুন',
+          targetProductId: products[0]?.id || 'the-creation',
+          image: products[0]?.image || '/images/hero-creation.jpg',
+          bgColor: SLIDE_BG_PRESETS[3].value,
+        },
+      ],
+      productIds: products.slice(0, 4).map((p) => p.id),
+    };
+    setCampaignsList((prev) => [...prev, created]);
+    setSelectedId(newId);
+    setSavedNotice('');
+    setErrorNotice('');
+  };
+
+  const handleDuplicateCampaign = (source: CampaignConfig) => {
+    const copyId = `camp-${Date.now()}`;
+    const copySlug = makeUniqueSlug(`${source.slug}-copy`, campaignsList);
+    const cloned: CampaignConfig = {
+      ...JSON.parse(JSON.stringify(source)),
+      id: copyId,
+      slug: copySlug,
+      enabled: false,
+      navLabel: `${source.navLabel} Copy`,
+      title: `${source.title} (Copy)`,
+    };
+    setCampaignsList((prev) => [...prev, cloned]);
+    setSelectedId(copyId);
+    setSlugLockedIds((prev) => ({ ...prev, [copyId]: true }));
+    setSavedNotice('');
+  };
+
+  const handleDeleteCampaign = (id: string) => {
+    if (campaignsList.length <= 1) return;
+    const remaining = campaignsList.filter((c) => c.id !== id);
+    setCampaignsList(remaining);
+    if (selectedId === id) {
+      setSelectedId(remaining[0]?.id || '');
+    }
+    setSavedNotice('');
+  };
 
   const toggleProduct = (id: string) => {
-    setForm((prev) => {
-      const exists = prev.productIds.includes(id);
-      return {
-        ...prev,
-        productIds: exists
-          ? prev.productIds.filter((x) => x !== id)
-          : [...prev.productIds, id],
-      };
+    if (!selected) return;
+    const exists = selected.productIds.includes(id);
+    updateSelected({
+      productIds: exists
+        ? selected.productIds.filter((x) => x !== id)
+        : [...selected.productIds, id],
     });
   };
 
-  const handleSave = async () => {
+  const handleSaveAll = async () => {
     setSaving(true);
     setSavedNotice('');
+    setErrorNotice('');
     try {
-      const res = await fetch('/api/admin/campaign', {
+      const normalized = campaignsList.map((c, idx) => ({
+        ...c,
+        slug: toCampaignSlug(c.slug || c.navLabel || c.title || `campaign-${idx + 1}`),
+      }));
+      const res = await fetch('/api/admin/campaigns', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${adminToken}`,
         },
-        body: JSON.stringify({ campaign: form }),
+        body: JSON.stringify({ campaigns: normalized }),
       });
-      if (res.ok) {
-        setSavedNotice('Campaign settings saved and published.');
-        onSaved();
+      const data = (await res.json()) as { campaigns?: CampaignConfig[]; error?: string };
+      if (!res.ok) {
+        setErrorNotice(data.error || 'Could not save campaigns.');
+        return;
       }
+      if (Array.isArray(data.campaigns)) {
+        setCampaignsList(data.campaigns);
+      }
+      setSavedNotice('All campaigns saved and synced to the storefront.');
+      onSaved();
+    } catch {
+      setErrorNotice('Network error while saving campaigns.');
     } finally {
       setSaving(false);
     }
@@ -324,189 +443,341 @@ export const AdminCampaignEditor: React.FC<{
 
   return (
     <div className="space-y-6">
-      {/* Master Header Toggle & Metadata */}
-      <div className="p-5 rounded-2xl bg-[#13171D] border border-white/10 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
+      {/* Multi-Campaign List & Quick Controls */}
+      <div className="p-5 rounded-2xl bg-[#13171D] border border-white/10 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/10">
           <div>
             <h3 className="text-base font-semibold text-white flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#C8A464]" />
-              <span>Header Navigation & Campaign Switch</span>
+              <Megaphone className="w-4 h-4 text-[#C8A464]" />
+              <span>Campaign Manager ({campaignsList.length})</span>
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
-              When turned OFF, the campaign link disappears completely from the storefront header navbar.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={onNavigateCampaign}
-              className="h-9 px-3.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <span>Preview /campaign</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </button>
-
-            <button
-              type="button"
-              role="switch"
-              aria-checked={form.enabled}
-              onClick={() => setForm({ ...form, enabled: !form.enabled })}
-              className={`h-9 px-4 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                form.enabled
-                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
-                  : 'bg-slate-800 text-slate-400 border border-white/10'
-              }`}
-            >
-              {form.enabled ? 'Header Link: ON' : 'Header Link: OFF'}
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div>
-            <label className="block text-[11px] text-slate-300 mb-1">Header Nav Title (EN)</label>
-            <input
-              type="text"
-              value={form.navLabel}
-              onChange={(e) => setForm({ ...form, navLabel: e.target.value })}
-              placeholder="Eid Offer / Flash Sale"
-              className="w-full h-9 px-3 rounded-lg bg-[#0B0E11] border border-white/10 text-xs text-white"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] text-slate-300 mb-1">Header Nav Title (BN)</label>
-            <input
-              type="text"
-              value={form.navLabelBn}
-              onChange={(e) => setForm({ ...form, navLabelBn: e.target.value })}
-              className="w-full h-9 px-3 rounded-lg bg-[#0B0E11] border border-white/10 text-xs text-white"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] text-slate-300 mb-1">Campaign Page Title (EN)</label>
-            <input
-              type="text"
-              value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
-              className="w-full h-9 px-3 rounded-lg bg-[#0B0E11] border border-white/10 text-xs text-white"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] text-slate-300 mb-1">Campaign Page Title (BN)</label>
-            <input
-              type="text"
-              value={form.titleBn}
-              onChange={(e) => setForm({ ...form, titleBn: e.target.value })}
-              className="w-full h-9 px-3 rounded-lg bg-[#0B0E11] border border-white/10 text-xs text-white"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-[11px] text-slate-300 mb-1">Campaign Subtitle (EN)</label>
-            <input
-              type="text"
-              value={form.subtitle}
-              onChange={(e) => setForm({ ...form, subtitle: e.target.value })}
-              className="w-full h-9 px-3 rounded-lg bg-[#0B0E11] border border-white/10 text-xs text-white"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] text-slate-300 mb-1">Campaign Subtitle (BN)</label>
-            <input
-              type="text"
-              value={form.subtitleBn}
-              onChange={(e) => setForm({ ...form, subtitleBn: e.target.value })}
-              className="w-full h-9 px-3 rounded-lg bg-[#0B0E11] border border-white/10 text-xs text-white"
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Campaign Hero Slider Builder */}
-      <div className="p-5 rounded-2xl bg-[#13171D] border border-white/10 space-y-4">
-        <h3 className="text-base font-semibold text-white">Campaign Hero Banners / Slider</h3>
-        <SlideListEditor
-          slides={form.slides}
-          products={products}
-          adminToken={adminToken}
-          onChange={(slides) => setForm({ ...form, slides })}
-        />
-      </div>
-
-      {/* Product Assignment Multi-Select */}
-      <div className="p-5 rounded-2xl bg-[#13171D] border border-white/10 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h3 className="text-base font-semibold text-white">
-              Assigned Campaign Products ({form.productIds.length} selected)
-            </h3>
-            <p className="text-xs text-slate-400">
-              Only checked products appear in the grid below the campaign slider at /campaign.
+              Create unlimited seasonal campaigns. Any campaign with Show in Header turned ON renders as a dark espresso campaign badge in the storefront navbar.
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <input
-              type="search"
-              value={filterText}
-              onChange={(e) => setFilterText(e.target.value)}
-              placeholder="Filter products..."
-              className="h-8 px-3 rounded-lg bg-[#0B0E11] border border-white/10 text-xs text-white"
-            />
             <button
               type="button"
-              onClick={() => setForm({ ...form, productIds: products.map((p) => p.id) })}
-              className="h-8 px-3 rounded-lg bg-white/10 text-[11px] font-medium text-slate-200 cursor-pointer"
+              onClick={handleCreateCampaign}
+              className="h-9 px-3.5 rounded-xl bg-[#0D2B22] hover:bg-[#143d31] text-[#EAD8C8] border border-[#C8A464]/30 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
-              Select All
+              <Plus className="w-3.5 h-3.5" />
+              <span>+ Create New Campaign</span>
             </button>
             <button
               type="button"
-              onClick={() => setForm({ ...form, productIds: [] })}
-              className="h-8 px-3 rounded-lg bg-white/5 text-[11px] font-medium text-slate-400 cursor-pointer"
+              onClick={handleSaveAll}
+              disabled={saving}
+              className="h-9 px-5 rounded-xl bg-[#C8A464] hover:bg-[#d8b678] text-[#121212] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
-              Clear
+              <Save className="w-3.5 h-3.5" />
+              <span>{saving ? 'Saving...' : 'Save All Campaigns'}</span>
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[340px] overflow-y-auto pr-1">
-          {visibleProducts.map((p) => {
-            const checked = form.productIds.includes(p.id);
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+          {campaignsList.map((camp) => {
+            const isSelected = selected?.id === camp.id;
             return (
-              <label
-                key={p.id}
-                className={`flex items-center gap-3 p-2.5 rounded-xl border cursor-pointer transition-colors ${
-                  checked
-                    ? 'bg-[#0D2B22]/50 border-[#C8A464]/50 text-white'
-                    : 'bg-[#0B0E11] border-white/10 text-slate-300 hover:border-white/20'
+              <div
+                key={camp.id}
+                onClick={() => setSelectedId(camp.id)}
+                className={`p-3.5 rounded-xl border transition-colors cursor-pointer flex flex-col justify-between gap-3 ${
+                  isSelected
+                    ? 'bg-[#0D2B22]/45 border-[#C8A464]'
+                    : 'bg-[#0B0E11] border-white/10 hover:border-white/25'
                 }`}
               >
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={() => toggleProduct(p.id)}
-                  className="accent-[#C8A464]"
-                />
-                <img
-                  src={p.image}
-                  alt={p.name}
-                  referrerPolicy="no-referrer"
-                  className="w-9 h-9 rounded-lg object-cover shrink-0 bg-black"
-                />
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold truncate">{p.name}</p>
-                  <p className="text-[10px] text-slate-400 uppercase">{p.category}</p>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="px-1.5 py-0.5 rounded bg-[#E6C280] text-[#2A1A10] text-[9.5px] font-bold uppercase tracking-wide">
+                        CAMPAIGN
+                      </span>
+                      <p className="text-xs font-semibold text-white truncate">
+                        {camp.navLabel || camp.title}
+                      </p>
+                    </div>
+                    <p className="text-[11px] text-slate-400 truncate mt-1">
+                      /campaign/{camp.slug} · {camp.slides.length} slide(s) · {camp.productIds.length} products
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={camp.enabled}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleToggleHeader(camp.id);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold shrink-0 cursor-pointer transition-colors ${
+                      camp.enabled
+                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                        : 'bg-slate-800 text-slate-400 border border-white/10'
+                    }`}
+                  >
+                    {camp.enabled ? 'Header: ON' : 'Header: OFF'}
+                  </button>
                 </div>
-              </label>
+
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/8 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onNavigateCampaign(camp.slug);
+                    }}
+                    className="text-[#C8A464] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <span>Preview</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDuplicateCampaign(camp);
+                      }}
+                      title="Duplicate campaign"
+                      className="px-2 py-1 rounded bg-white/5 hover:bg-white/10 text-slate-300 inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>Duplicate</span>
+                    </button>
+                    {campaignsList.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteCampaign(camp.id);
+                        }}
+                        title="Delete campaign"
+                        className="p-1.5 rounded hover:bg-red-500/15 text-slate-400 hover:text-red-400 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
             );
           })}
         </div>
       </div>
 
+      {selected && (
+        <>
+          {/* Selected Campaign Metadata */}
+          <div className="p-5 rounded-2xl bg-[#13171D] border border-white/10 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
+              <div>
+                <h3 className="text-base font-semibold text-white flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-[#C8A464]" />
+                  <span>Editing: {selected.title || selected.navLabel}</span>
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Configure this campaign&apos;s header badge label, page URL slug, slider banners, and assigned products.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => onNavigateCampaign(selected.slug)}
+                  className="h-9 px-3.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span>Preview /campaign/{selected.slug}</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </button>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={selected.enabled}
+                  onClick={() => updateSelected({ enabled: !selected.enabled })}
+                  className={`h-9 px-4 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    selected.enabled
+                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                      : 'bg-slate-800 text-slate-400 border border-white/10'
+                  }`}
+                >
+                  {selected.enabled ? 'Show in Header: ON' : 'Show in Header: OFF'}
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+              <div>
+                <label className="block text-[11px] text-slate-300 mb-1">Header Badge Label (EN)</label>
+                <input
+                  type="text"
+                  value={selected.navLabel}
+                  onChange={(e) => {
+                    const nextLabel = e.target.value;
+                    const patch: Partial<CampaignConfig> = { navLabel: nextLabel };
+                    if (!slugLockedIds[selected.id] && selected.id.startsWith('camp-')) {
+                      patch.slug = makeUniqueSlug(nextLabel, campaignsList, selected.id);
+                    }
+                    updateSelected(patch);
+                  }}
+                  placeholder="Eid Offer / Winter Sale"
+                  className="w-full h-9 px-3 rounded-lg bg-[#0B0E11] border border-white/10 text-xs text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-slate-300 mb-1">Header Badge Label (BN)</label>
+                <input
+                  type="text"
+                  value={selected.navLabelBn}
+                  onChange={(e) => updateSelected({ navLabelBn: e.target.value })}
+                  className="w-full h-9 px-3 rounded-lg bg-[#0B0E11] border border-white/10 text-xs text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-slate-300 mb-1">URL Slug (/campaign/...)</label>
+                <input
+                  type="text"
+                  value={selected.slug}
+                  onChange={(e) => {
+                    setSlugLockedIds((prev) => ({ ...prev, [selected.id]: true }));
+                    updateSelected({ slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') });
+                  }}
+                  placeholder="eid-offer"
+                  className="w-full h-9 px-3 rounded-lg bg-[#0B0E11] border border-white/10 text-xs text-white font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-slate-300 mb-1">Campaign Page Title (EN)</label>
+                <input
+                  type="text"
+                  value={selected.title}
+                  onChange={(e) => updateSelected({ title: e.target.value })}
+                  className="w-full h-9 px-3 rounded-lg bg-[#0B0E11] border border-white/10 text-xs text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-slate-300 mb-1">Campaign Page Title (BN)</label>
+                <input
+                  type="text"
+                  value={selected.titleBn}
+                  onChange={(e) => updateSelected({ titleBn: e.target.value })}
+                  className="w-full h-9 px-3 rounded-lg bg-[#0B0E11] border border-white/10 text-xs text-white"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-[11px] text-slate-300 mb-1">Campaign Subtitle (EN)</label>
+                <input
+                  type="text"
+                  value={selected.subtitle}
+                  onChange={(e) => updateSelected({ subtitle: e.target.value })}
+                  className="w-full h-9 px-3 rounded-lg bg-[#0B0E11] border border-white/10 text-xs text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-slate-300 mb-1">Campaign Subtitle (BN)</label>
+                <input
+                  type="text"
+                  value={selected.subtitleBn}
+                  onChange={(e) => updateSelected({ subtitleBn: e.target.value })}
+                  className="w-full h-9 px-3 rounded-lg bg-[#0B0E11] border border-white/10 text-xs text-white"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Campaign Hero Slider Builder */}
+          <div className="p-5 rounded-2xl bg-[#13171D] border border-white/10 space-y-4">
+            <h3 className="text-base font-semibold text-white">
+              Campaign Hero Banners / Slider ({selected.navLabel})
+            </h3>
+            <SlideListEditor
+              slides={selected.slides}
+              products={products}
+              adminToken={adminToken}
+              onChange={(slides) => updateSelected({ slides })}
+            />
+          </div>
+
+          {/* Product Assignment Multi-Select */}
+          <div className="p-5 rounded-2xl bg-[#13171D] border border-white/10 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-semibold text-white">
+                  Assigned Campaign Products ({selected.productIds.length} selected)
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Checked products render in the collection grid at /campaign/{selected.slug}.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="search"
+                  value={filterText}
+                  onChange={(e) => setFilterText(e.target.value)}
+                  placeholder="Filter products..."
+                  className="h-8 px-3 rounded-lg bg-[#0B0E11] border border-white/10 text-xs text-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => updateSelected({ productIds: products.map((p) => p.id) })}
+                  className="h-8 px-3 rounded-lg bg-white/10 text-[11px] font-medium text-slate-200 cursor-pointer"
+                >
+                  Select All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateSelected({ productIds: [] })}
+                  className="h-8 px-3 rounded-lg bg-white/5 text-[11px] font-medium text-slate-400 cursor-pointer"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[340px] overflow-y-auto pr-1">
+              {visibleProducts.map((p) => {
+                const checked = selected.productIds.includes(p.id);
+                return (
+                  <label
+                    key={p.id}
+                    className={`flex items-center gap-3 p-2.5 rounded-xl border cursor-pointer transition-colors ${
+                      checked
+                        ? 'bg-[#0D2B22]/50 border-[#C8A464]/50 text-white'
+                        : 'bg-[#0B0E11] border-white/10 text-slate-300 hover:border-white/20'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleProduct(p.id)}
+                      className="accent-[#C8A464]"
+                    />
+                    <img
+                      src={p.image}
+                      alt={p.name}
+                      referrerPolicy="no-referrer"
+                      className="w-9 h-9 rounded-lg object-cover shrink-0 bg-black"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold truncate">{p.name}</p>
+                      <p className="text-[10px] text-slate-400 uppercase">{p.category}</p>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      )}
+
       <div className="flex items-center justify-end gap-3">
+        {errorNotice && <span className="text-xs text-red-400">{errorNotice}</span>}
         {savedNotice && (
           <span className="text-xs text-emerald-300 inline-flex items-center gap-1.5">
             <Check className="w-4 h-4" />
@@ -515,12 +786,12 @@ export const AdminCampaignEditor: React.FC<{
         )}
         <button
           type="button"
-          onClick={handleSave}
+          onClick={handleSaveAll}
           disabled={saving}
           className="h-10 px-6 rounded-xl bg-[#C8A464] hover:bg-[#d8b678] text-[#121212] text-xs font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
         >
           <Save className="w-4 h-4" />
-          <span>{saving ? 'Saving...' : 'Save Campaign'}</span>
+          <span>{saving ? 'Saving...' : 'Save All Campaigns'}</span>
         </button>
       </div>
     </div>

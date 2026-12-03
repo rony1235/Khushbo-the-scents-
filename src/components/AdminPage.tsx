@@ -62,6 +62,7 @@ interface AdminDashboardPayload {
   testimonialsMeta: TestimonialsConfig;
   categories: CategoryCard[];
   campaign: CampaignConfig;
+  campaigns?: CampaignConfig[];
   siteSettings: SiteSettings;
   inquiries?: CustomerInquiry[];
   newsletterCount: number;
@@ -343,7 +344,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate, onStorefrontSy
   /* ========================================================================= */
   if (!adminToken) {
     return (
-      <div className="min-h-screen bg-[#0B0E11] text-slate-100 flex flex-col justify-between p-4 sm:p-8">
+      <div className="admin-root min-h-screen bg-[#0B0E11] text-slate-100 flex flex-col justify-between p-4 sm:p-8">
         <div className="max-w-6xl w-full mx-auto flex items-center justify-between">
           <button
             type="button"
@@ -469,7 +470,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate, onStorefrontSy
   const analytics = dashboard?.analytics;
 
   return (
-    <div className="min-h-screen bg-[#0B0E11] text-slate-100 flex flex-col lg:flex-row">
+    <div className="admin-root min-h-screen bg-[#0B0E11] text-slate-100 flex flex-col lg:flex-row">
       {/* Left Sidebar (Desktop) */}
       <aside className="w-full lg:w-64 shrink-0 bg-[#13171D] border-b lg:border-b-0 lg:border-r border-white/10 flex flex-col justify-between">
         <div>
@@ -1248,11 +1249,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate, onStorefrontSy
               {tab === 'campaign' && (
                 <AdminCampaignEditor
                   key={`camp-${contentVersion}`}
-                  campaign={dashboard.campaign}
+                  campaigns={
+                    dashboard.campaigns?.length ? dashboard.campaigns : [dashboard.campaign]
+                  }
                   products={dashboard.products}
                   adminToken={adminToken}
                   onSaved={handleRefreshAll}
-                  onNavigateCampaign={() => onNavigate('/campaign')}
+                  onNavigateCampaign={(slug) => onNavigate(`/campaign/${slug}`)}
                 />
               )}
 

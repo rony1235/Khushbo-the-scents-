@@ -6,6 +6,7 @@ import { formatBDT } from '../i18n.ts';
 interface AuthAndTrackModalProps {
   open: boolean;
   initialTab: 'account' | 'track';
+  initialAuthMode?: 'login' | 'register';
   onClose: () => void;
   lang: Language;
   user: AuthUser | null;
@@ -18,6 +19,7 @@ interface AuthAndTrackModalProps {
 export const AuthAndTrackModal: React.FC<AuthAndTrackModalProps> = ({
   open,
   initialTab,
+  initialAuthMode = 'login',
   onClose,
   lang,
   user,
@@ -27,7 +29,7 @@ export const AuthAndTrackModal: React.FC<AuthAndTrackModalProps> = ({
   onOpenProfile,
 }) => {
   const [tab, setTab] = useState<'account' | 'track'>(initialTab);
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [mode, setMode] = useState<'login' | 'register'>(initialAuthMode);
   const [name, setName] = useState('');
   const [identifier, setIdentifier] = useState('');
   const [email, setEmail] = useState('');
@@ -42,9 +44,10 @@ export const AuthAndTrackModal: React.FC<AuthAndTrackModalProps> = ({
 
   React.useEffect(() => {
     setTab(initialTab);
+    setMode(initialAuthMode);
     setError('');
     setTrackError('');
-  }, [initialTab, open]);
+  }, [initialTab, initialAuthMode, open]);
 
   if (!open) return null;
 
@@ -188,7 +191,7 @@ export const AuthAndTrackModal: React.FC<AuthAndTrackModalProps> = ({
               )}
 
               <div>
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#121212]/60 mb-3">
+                <h3 className="font-sans text-xs font-semibold uppercase tracking-wider text-[#121212]/60 mb-3">
                   {lang === 'en' ? 'Recent Orders' : 'সাম্প্রতিক অর্ডার'}
                 </h3>
                 {orders.length === 0 ? (
