@@ -244,13 +244,23 @@ const SlideListEditor: React.FC<SlideListEditorProps> = ({
               </select>
             </div>
             <AdminImageField
-              label="Slide Banner Image"
+              label="Slide Banner Image (Full-Width Landscape)"
               value={slide.image}
               onChange={(url) => updateSlide(idx, { image: url })}
               adminToken={adminToken}
               compact
             />
           </div>
+
+          <label className="inline-flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer pt-1">
+            <input
+              type="checkbox"
+              checked={Boolean(slide.hideTextOverlay)}
+              onChange={(e) => updateSlide(idx, { hideTextOverlay: e.target.checked })}
+              className="accent-[#C8A464]"
+            />
+            <span>Hide text overlay (show uploaded banner image cleanly across the full card)</span>
+          </label>
         </div>
       ))}
     </div>

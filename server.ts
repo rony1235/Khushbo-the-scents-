@@ -17,6 +17,7 @@ import type {
   AuthUser,
   CampaignConfig,
   CategoryCard,
+  CustomerInquiry,
   HeroSlide,
   LowStockVariant,
   OrderItemReceipt,
@@ -53,6 +54,7 @@ interface StoreData {
   wishlists: Record<string, string[]>;
   newsletterSubscribers: { email: string; subscribedAt: string }[];
   upcomingNotifications: { email: string; releaseId: string; createdAt: string }[];
+  inquiries: CustomerInquiry[];
   orderSeq: number;
   adminCredential?: AdminCredential;
   products: Product[];
@@ -104,6 +106,7 @@ function createInitialStore(): StoreData {
     wishlists: {},
     newsletterSubscribers: [],
     upcomingNotifications: [],
+    inquiries: [],
     orderSeq: 1041,
     products: cloneDefault(PRODUCTS).map(normalizeProduct),
     heroSlides: cloneDefault(HERO_SLIDES),
@@ -206,6 +209,7 @@ function ensureStore(): StoreData {
       upcomingNotifications: Array.isArray(parsed.upcomingNotifications)
         ? parsed.upcomingNotifications
         : [],
+      inquiries: Array.isArray(parsed.inquiries) ? parsed.inquiries : [],
       orderSeq: typeof parsed.orderSeq === 'number' ? parsed.orderSeq : 1041,
       adminCredential: parsed.adminCredential,
       products,
@@ -1212,6 +1216,52 @@ async function createServer() {
     res.json({ notified: true, releaseId, email });
   });
 
+  // Public customer inquiry / support message submission
+  app.post('/api/contact', (req, res) => {
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    const phone = typeof req.body?.phone === 'string' ? req.body.phone.trim() : '';
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const subject = typeof req.body?.subject === 'string' ? req.body.subject.trim() : '';
+    const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+
+    if (name.length < 2 || name.length > 80) {
+      res.status(400).json({ error: 'Please provide your full name.' });
+      return;
+    }
+    if (normalizePhone(phone).length < 6) {
+      res.status(400).json({ error: 'Please provide a valid phone or WhatsApp number.' });
+      return;
+    }
+    if (email && !isValidEmail(email)) {
+      res.status(400).json({ error: 'Please enter a valid email address or leave it blank.' });
+      return;
+    }
+    if (subject.length < 2 || subject.length > 120) {
+      res.status(400).json({ error: 'Please enter a short subject for your inquiry.' });
+      return;
+    }
+    if (message.length < 5 || message.length > 1500) {
+      res.status(400).json({ error: 'Please enter a message (5–1500 characters).' });
+      return;
+    }
+
+    const store = ensureStore();
+    const inquiry: CustomerInquiry = {
+      id: `INQ-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+      name,
+      phone,
+      email: email || undefined,
+      subject,
+      message,
+      status: 'unread',
+      createdAt: new Date().toISOString(),
+    };
+    store.inquiries.unshift(inquiry);
+    saveStore(store);
+
+    res.status(201).json({ inquiry });
+  });
+
   // =========================================================================
   // ADMIN AUTHENTICATION & MANAGEMENT ROUTES (/api/admin/*)
   // =========================================================================
@@ -1289,9 +1339,35 @@ async function createServer() {
       categories: store.categories,
       campaign: store.campaign,
       siteSettings: store.siteSettings,
+      inquiries: store.inquiries,
       newsletterCount: store.newsletterSubscribers.length,
       waitlistCount: store.upcomingNotifications.length,
     });
+  });
+
+  app.patch('/api/admin/inquiries/:id', requireAdmin, (req, res) => {
+    const store = ensureStore();
+    const item = store.inquiries.find((i) => i.id === req.params.id);
+    if (!item) {
+      res.status(404).json({ error: 'Inquiry not found.' });
+      return;
+    }
+    const nextStatus = req.body?.status === 'resolved' ? 'resolved' : 'unread';
+    item.status = nextStatus;
+    saveStore(store);
+    res.json({ inquiry: item, inquiries: store.inquiries });
+  });
+
+  app.delete('/api/admin/inquiries/:id', requireAdmin, (req, res) => {
+    const store = ensureStore();
+    const idx = store.inquiries.findIndex((i) => i.id === req.params.id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Inquiry not found.' });
+      return;
+    }
+    store.inquiries.splice(idx, 1);
+    saveStore(store);
+    res.json({ inquiries: store.inquiries });
   });
 
   // Persistent image upload endpoint (stored in data/uploads/<uuid>.<ext>)
@@ -1465,6 +1541,7 @@ async function createServer() {
         targetProductId: typeof s.targetProductId === 'string' ? s.targetProductId.trim() : 'the-creation',
         image: isSafeMediaUrl(s.image) || '/images/hero-creation.jpg',
         bgColor: typeof s.bgColor === 'string' && s.bgColor.trim() ? s.bgColor.trim() : undefined,
+        hideTextOverlay: Boolean(s.hideTextOverlay),
       }));
 
     const store = ensureStore();
@@ -1497,6 +1574,7 @@ async function createServer() {
         targetProductId: typeof s.targetProductId === 'string' ? s.targetProductId.trim() : '',
         image: isSafeMediaUrl(s.image) || '/images/hero-creation.jpg',
         bgColor: typeof s.bgColor === 'string' && s.bgColor.trim() ? s.bgColor.trim() : undefined,
+        hideTextOverlay: Boolean(s.hideTextOverlay),
       }));
 
     const store = ensureStore();

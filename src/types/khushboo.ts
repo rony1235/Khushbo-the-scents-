@@ -76,6 +76,7 @@ export interface HeroSlide {
   targetProductId: string;
   image: string;
   bgColor?: string;
+  hideTextOverlay?: boolean;
 }
 
 export interface UpcomingRelease {
@@ -236,3 +237,21 @@ export interface AdminAnalytics {
   cancelledOrdersCount: number;
   lowStockVariants: LowStockVariant[];
 }
+
+export type PolicyPageSlug =
+  | '/refund-policy'
+  | '/privacy-policy'
+  | '/terms-and-conditions'
+  | '/help-and-contact';
+
+export interface CustomerInquiry {
+  id: string;
+  name: string;
+  phone: string;
+  email?: string;
+  subject: string;
+  message: string;
+  status: 'unread' | 'resolved';
+  createdAt: string;
+}
+

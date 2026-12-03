@@ -3,6 +3,7 @@ import { Printer, Truck, X } from 'lucide-react';
 import type { Language, OrderRecord, SiteSettings } from '../types/khushboo.ts';
 import { DEFAULT_SITE_SETTINGS } from '../data/catalog.ts';
 import { formatBDT } from '../i18n.ts';
+import { KhushbooLogo } from './KhushbooLogo.tsx';
 
 interface InvoiceModalProps {
   order: OrderRecord | null;
@@ -81,18 +82,8 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
         <div id="khushboo-printable-invoice" className="p-6 sm:p-9 space-y-6 bg-white text-[#121212]">
           {/* Brand Header */}
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-6 border-b border-[#121212]/15">
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2.5">
-                <span className="w-9 h-9 rounded-full bg-[#0D2B22] text-[#EAD8C8] flex items-center justify-center">
-                  <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.6">
-                    <path d="M9 4h6M10 4v3l-4 4v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-8l-4-4V4" />
-                    <circle cx="12" cy="14" r="2" />
-                  </svg>
-                </span>
-                <span className="font-editorial text-2xl font-semibold tracking-[0.14em] text-[#121212]">
-                  KHUSHBOO
-                </span>
-              </div>
+            <div className="space-y-2">
+              <KhushbooLogo className="h-10 sm:h-11 w-auto text-[#212121]" label="Khushboo" />
               <p className="text-xs italic text-[#0D2B22] font-medium">
                 {siteSettings.slogan || 'Scents That Defines Your Presence.'}
               </p>

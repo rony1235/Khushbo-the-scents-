@@ -27,6 +27,7 @@ import {
   DEFAULT_SITE_SETTINGS,
   DEFAULT_TESTIMONIALS_META,
 } from '../data/catalog.ts';
+import { KhushbooLogo } from './KhushbooLogo.tsx';
 
 interface TestimonialsProps {
   testimonials: Testimonial[];
@@ -413,17 +414,7 @@ export const Footer: React.FC<FooterProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 sm:gap-10 pb-10 sm:pb-12 border-b border-white/10">
           {/* Brand & Contact Info */}
           <div className="md:col-span-5 space-y-4">
-            <div className="flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-full bg-[#0D2B22] text-[#EAD8C8] flex items-center justify-center">
-                <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.6">
-                  <path d="M9 4h6M10 4v3l-4 4v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-8l-4-4V4" />
-                  <circle cx="12" cy="14" r="2" />
-                </svg>
-              </span>
-              <span className="font-editorial text-xl font-semibold tracking-[0.14em] text-white">
-                {t.brand}
-              </span>
-            </div>
+            <KhushbooLogo className="h-10 sm:h-12 w-auto text-white" label={t.brand} />
             <p className="text-xs uppercase tracking-[0.18em] text-[#EAD8C8]/85">
               {lang === 'en' ? siteSettings.slogan : siteSettings.sloganBn}
             </p>
@@ -530,18 +521,59 @@ export const Footer: React.FC<FooterProps> = ({
               </h4>
               <ul className="space-y-2.5 text-white/70">
                 <li>
-                  <a href="#top" className="hover:text-white transition-colors">
-                    {lang === 'en' ? 'Our Story' : 'আমাদের গল্প'}
+                  <a
+                    href="/refund-policy"
+                    onClick={(e) => {
+                      if (onNavigate) {
+                        e.preventDefault();
+                        onNavigate('/refund-policy');
+                      }
+                    }}
+                    className="hover:text-white transition-colors cursor-pointer"
+                  >
+                    {lang === 'en' ? 'Refund policy' : 'রিফান্ড নীতি'}
                   </a>
                 </li>
                 <li>
-                  <a href="#all-fragrances" className="hover:text-white transition-colors">
-                    {lang === 'en' ? 'Pure Oils Guarantee' : 'খাঁটি সুবাসের নিশ্চয়তা'}
+                  <a
+                    href="/privacy-policy"
+                    onClick={(e) => {
+                      if (onNavigate) {
+                        e.preventDefault();
+                        onNavigate('/privacy-policy');
+                      }
+                    }}
+                    className="hover:text-white transition-colors cursor-pointer"
+                  >
+                    {lang === 'en' ? 'Privacy policy' : 'গোপনীয়তা নীতি'}
                   </a>
                 </li>
                 <li>
-                  <a href={`mailto:${siteSettings.email}`} className="hover:text-white transition-colors">
-                    {lang === 'en' ? 'Contact Us' : 'যোগাযোগ'}
+                  <a
+                    href="/terms-and-conditions"
+                    onClick={(e) => {
+                      if (onNavigate) {
+                        e.preventDefault();
+                        onNavigate('/terms-and-conditions');
+                      }
+                    }}
+                    className="hover:text-white transition-colors cursor-pointer"
+                  >
+                    {lang === 'en' ? 'Terms & conditions' : 'শর্তাবলী'}
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="/help-and-contact"
+                    onClick={(e) => {
+                      if (onNavigate) {
+                        e.preventDefault();
+                        onNavigate('/help-and-contact');
+                      }
+                    }}
+                    className="hover:text-white transition-colors cursor-pointer"
+                  >
+                    {lang === 'en' ? 'Help & contact' : 'সহায়তা ও যোগাযোগ'}
                   </a>
                 </li>
               </ul>

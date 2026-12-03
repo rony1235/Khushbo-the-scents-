@@ -13,7 +13,10 @@ import {
   LayoutTemplate,
   Lock,
   LogOut,
+  Mail,
+  MessageSquare,
   Package,
+  Phone,
   Plus,
   RefreshCw,
   Search,
@@ -27,6 +30,7 @@ import type {
   AdminAnalytics,
   CampaignConfig,
   CategoryCard,
+  CustomerInquiry,
   HeroSlide,
   OrderRecord,
   OrderStatus,
@@ -44,8 +48,9 @@ import {
   AdminHomepageContentEditor,
 } from './admin/AdminContentEditors.tsx';
 import { InvoiceModal } from './InvoiceModal.tsx';
+import { KhushbooLogo } from './KhushbooLogo.tsx';
 
-type AdminTab = 'overview' | 'products' | 'orders' | 'campaign' | 'content';
+type AdminTab = 'overview' | 'products' | 'orders' | 'inquiries' | 'campaign' | 'content';
 
 interface AdminDashboardPayload {
   analytics: AdminAnalytics;
@@ -58,6 +63,7 @@ interface AdminDashboardPayload {
   categories: CategoryCard[];
   campaign: CampaignConfig;
   siteSettings: SiteSettings;
+  inquiries?: CustomerInquiry[];
   newsletterCount: number;
   waitlistCount: number;
 }
@@ -268,6 +274,40 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate, onStorefrontSy
     }
   };
 
+  const handleInquiryStatus = async (id: string, status: 'unread' | 'resolved') => {
+    if (!adminToken) return;
+    try {
+      const res = await fetch(`/api/admin/inquiries/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ status }),
+      });
+      if (res.ok) {
+        await fetchDashboard(adminToken);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleDeleteInquiry = async (id: string) => {
+    if (!adminToken) return;
+    try {
+      const res = await fetch(`/api/admin/inquiries/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      if (res.ok) {
+        await fetchDashboard(adminToken);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
   const filteredProducts = useMemo(() => {
     if (!dashboard) return [];
     const q = productSearch.trim().toLowerCase();
@@ -319,8 +359,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate, onStorefrontSy
         </div>
 
         <div className="w-full max-w-md mx-auto my-10 rounded-3xl bg-[#13171D] border border-white/10 p-6 sm:p-8 shadow-2xl">
-          <div className="w-12 h-12 rounded-2xl bg-[#0D2B22] border border-[#C8A464]/30 text-[#C8A464] flex items-center justify-center mb-5">
-            {needsClaim ? <KeyRound className="w-5 h-5" /> : <Lock className="w-5 h-5" />}
+          <div className="flex items-center justify-between gap-3 mb-5">
+            <KhushbooLogo className="h-10 w-auto text-white" label="Khushboo" />
+            <div className="w-10 h-10 rounded-xl bg-[#0D2B22] border border-[#C8A464]/30 text-[#C8A464] flex items-center justify-center shrink-0">
+              {needsClaim ? <KeyRound className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+            </div>
           </div>
 
           <p className="text-[11px] uppercase tracking-[0.2em] text-[#C8A464] font-semibold mb-1">
@@ -414,9 +457,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate, onStorefrontSy
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
     { id: 'products', label: 'Products & Inventory', icon: Package },
     { id: 'orders', label: 'Orders & Delivery', icon: ClipboardList },
+    { id: 'inquiries', label: 'Customer Inquiries', icon: MessageSquare },
     { id: 'campaign', label: 'Campaign Sale', icon: Sparkles },
     { id: 'content', label: 'Homepage & Content', icon: LayoutTemplate },
   ];
+
+  const unreadInquiriesCount = (dashboard?.inquiries || []).filter(
+    (inq) => inq.status === 'unread'
+  ).length;
 
   const analytics = dashboard?.analytics;
 
@@ -426,18 +474,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate, onStorefrontSy
       <aside className="w-full lg:w-64 shrink-0 bg-[#13171D] border-b lg:border-b-0 lg:border-r border-white/10 flex flex-col justify-between">
         <div>
           <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-full bg-[#0D2B22] border border-[#C8A464]/35 text-[#EAD8C8] flex items-center justify-center font-editorial font-semibold">
-                K
-              </span>
-              <div>
-                <p className="font-editorial text-base font-semibold tracking-wider text-white leading-none">
-                  KHUSHBOO
-                </p>
-                <p className="text-[10px] uppercase tracking-[0.18em] text-[#C8A464] mt-0.5">
-                  Admin Studio
-                </p>
-              </div>
+            <div className="flex flex-col gap-1">
+              <KhushbooLogo className="h-8 w-auto text-white self-start" label="Khushboo" />
+              <p className="text-[10px] uppercase tracking-[0.18em] text-[#C8A464]">
+                Admin Studio
+              </p>
             </div>
             <button
               type="button"
@@ -468,6 +509,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate, onStorefrontSy
                   {id === 'orders' && (analytics?.pendingDeliveries ?? 0) > 0 && (
                     <span className="ml-auto px-1.5 py-0.5 rounded-full bg-[#C8A464] text-[#121212] text-[10px] font-bold tabular-nums">
                       {analytics?.pendingDeliveries}
+                    </span>
+                  )}
+                  {id === 'inquiries' && unreadInquiriesCount > 0 && (
+                    <span className="ml-auto px-1.5 py-0.5 rounded-full bg-emerald-400 text-[#121212] text-[10px] font-bold tabular-nums">
+                      {unreadInquiriesCount}
                     </span>
                   )}
                 </button>
@@ -1088,7 +1134,116 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate, onStorefrontSy
               )}
 
               {/* ============================================================= */}
-              {/* TAB 4: DYNAMIC CAMPAIGN SALE BUILDER                          */}
+              {/* TAB 4: CUSTOMER INQUIRIES                                     */}
+              {/* ============================================================= */}
+              {tab === 'inquiries' && (
+                <div className="space-y-4">
+                  <div className="p-4 rounded-2xl bg-[#13171D] border border-white/10 flex items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-sm font-semibold text-white">
+                        Help &amp; Contact Messages
+                      </h2>
+                      <p className="text-[11px] text-slate-400">
+                        Messages submitted from /help-and-contact appear here immediately.
+                      </p>
+                    </div>
+                    <span className="px-3 py-1 rounded-full bg-white/8 text-xs text-slate-300 tabular-nums">
+                      {unreadInquiriesCount} unread · {(dashboard.inquiries || []).length} total
+                    </span>
+                  </div>
+
+                  {!dashboard.inquiries || dashboard.inquiries.length === 0 ? (
+                    <div className="p-12 rounded-2xl bg-[#13171D] border border-white/10 text-center text-xs text-slate-400">
+                      No customer inquiries yet. Messages from the Help &amp; Contact page will appear here.
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {dashboard.inquiries.map((inq) => (
+                        <div
+                          key={inq.id}
+                          className={`p-5 rounded-2xl border space-y-3 ${
+                            inq.status === 'unread'
+                              ? 'bg-[#13171D] border-[#C8A464]/40'
+                              : 'bg-[#13171D]/70 border-white/10'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-xs font-bold text-[#C8A464] tabular-nums">
+                                  {inq.id}
+                                </span>
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider border ${
+                                    inq.status === 'unread'
+                                      ? 'bg-amber-500/15 text-amber-300 border-amber-400/30'
+                                      : 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30'
+                                  }`}
+                                >
+                                  {inq.status}
+                                </span>
+                                <span className="text-[11px] text-slate-400 tabular-nums">
+                                  {new Date(inq.createdAt).toLocaleString()}
+                                </span>
+                              </div>
+                              <h3 className="text-sm font-semibold text-white mt-1.5">
+                                {inq.subject}
+                              </h3>
+                              <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-300 mt-1">
+                                <span className="font-medium text-white">{inq.name}</span>
+                                <span className="inline-flex items-center gap-1 tabular-nums">
+                                  <Phone className="w-3 h-3 text-[#C8A464]" />
+                                  {inq.phone}
+                                </span>
+                                {inq.email && (
+                                  <span className="inline-flex items-center gap-1">
+                                    <Mail className="w-3 h-3 text-[#C8A464]" />
+                                    {inq.email}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleInquiryStatus(
+                                    inq.id,
+                                    inq.status === 'unread' ? 'resolved' : 'unread'
+                                  )
+                                }
+                                className={`h-8 px-3 rounded-lg text-[11px] font-semibold cursor-pointer ${
+                                  inq.status === 'unread'
+                                    ? 'bg-[#0D2B22] hover:bg-[#154234] text-[#EAD8C8] border border-[#C8A464]/30'
+                                    : 'bg-white/8 hover:bg-white/15 text-slate-300'
+                                }`}
+                              >
+                                {inq.status === 'unread' ? 'Mark Resolved' : 'Reopen'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteInquiry(inq.id)}
+                                aria-label="Delete inquiry"
+                                className="w-8 h-8 rounded-lg hover:bg-red-500/15 text-slate-400 hover:text-red-400 flex items-center justify-center cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <p className="p-3.5 rounded-xl bg-[#0B0E11] border border-white/8 text-xs text-slate-200 leading-relaxed whitespace-pre-wrap">
+                            {inq.message}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ============================================================= */}
+              {/* TAB 5: DYNAMIC CAMPAIGN SALE BUILDER                          */}
               {/* ============================================================= */}
               {tab === 'campaign' && (
                 <AdminCampaignEditor

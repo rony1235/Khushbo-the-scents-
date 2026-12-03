@@ -18,6 +18,7 @@ import type {
 } from '../types/khushboo.ts';
 import { COPY } from '../i18n.ts';
 import { DEFAULT_CATEGORIES } from '../data/catalog.ts';
+import { KhushbooLogo } from './KhushbooLogo.tsx';
 
 interface NavbarProps {
   lang: Language;
@@ -121,17 +122,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }
             }}
-            className="flex items-center gap-2 shrink-0 group focus:outline-none"
+            className="flex items-center shrink-0 group focus:outline-none py-1"
+            aria-label={t.brand}
           >
-            <span className="w-7 h-7 md:w-8 md:h-8 rounded-full bg-[#0D2B22] text-[#EAD8C8] flex items-center justify-center transition-transform duration-200 group-hover:scale-105">
-              <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 md:w-4 md:h-4" fill="none" stroke="currentColor" strokeWidth="1.6">
-                <path d="M9 4h6M10 4v3l-4 4v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-8l-4-4V4" />
-                <circle cx="12" cy="14" r="2" />
-              </svg>
-            </span>
-            <span className="font-editorial text-base md:text-xl font-semibold tracking-[0.12em] md:tracking-[0.14em] text-[#121212] whitespace-nowrap">
-              {t.brand}
-            </span>
+            <KhushbooLogo
+              className="h-8 sm:h-9 md:h-10 lg:h-11 w-auto text-[#212121] transition-opacity duration-200 group-hover:opacity-80"
+              label={t.brand}
+            />
           </a>
 
           {/* Center (Desktop md+): Nav Links + Optional Campaign Link + Search Input */}
@@ -351,9 +348,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           >
             <div>
               <div className="flex items-center justify-between pb-4 border-b border-[#121212]/10">
-                <span className="font-editorial text-lg font-semibold tracking-[0.14em] text-[#121212]">
-                  {t.brand}
-                </span>
+                <KhushbooLogo className="h-8 w-auto text-[#212121]" label={t.brand} />
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}

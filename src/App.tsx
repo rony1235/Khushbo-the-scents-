@@ -17,6 +17,7 @@ import type {
   HeroSlide,
   Language,
   OrderRecord,
+  PolicyPageSlug,
   Product,
   ProductCategory,
   SiteSettings,
@@ -49,6 +50,7 @@ import { AuthAndTrackModal } from './components/AuthAndTrackModal.tsx';
 import { CampaignPage } from './components/CampaignPage.tsx';
 import { AdminPage } from './components/AdminPage.tsx';
 import { CustomerProfilePage } from './components/CustomerProfilePage.tsx';
+import { PolicyAndContactPage } from './components/PolicyPages.tsx';
 
 function getOrCreateClientKey(): string {
   const existing = window.localStorage.getItem('khushboo_client_key');
@@ -63,8 +65,19 @@ function normalizePath(raw: string): string {
   if (trimmed === '/admin' || trimmed.startsWith('/admin/')) return '/admin';
   if (trimmed === '/campaign' || trimmed.startsWith('/campaign/')) return '/campaign';
   if (trimmed === '/profile' || trimmed.startsWith('/profile/')) return '/profile';
+  if (trimmed === '/refund-policy') return '/refund-policy';
+  if (trimmed === '/privacy-policy') return '/privacy-policy';
+  if (trimmed === '/terms-and-conditions') return '/terms-and-conditions';
+  if (trimmed === '/help-and-contact') return '/help-and-contact';
   return '/';
 }
+
+const POLICY_SLUGS: ReadonlySet<string> = new Set<PolicyPageSlug>([
+  '/refund-policy',
+  '/privacy-policy',
+  '/terms-and-conditions',
+  '/help-and-contact',
+]);
 
 export default function App() {
   const [currentPath, setCurrentPath] = useState<string>(() =>
@@ -314,6 +327,16 @@ export default function App() {
             onAddToCart={handleAddToCart}
             onInspect={setInspectedProduct}
             onBackToStore={() => navigate('/')}
+          />
+        </main>
+      ) : POLICY_SLUGS.has(currentPath) ? (
+        <main className="flex-1">
+          <PolicyAndContactPage
+            page={currentPath as PolicyPageSlug}
+            lang={lang}
+            siteSettings={siteSettings}
+            user={user}
+            onNavigate={navigate}
           />
         </main>
       ) : (
