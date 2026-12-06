@@ -595,6 +595,13 @@ export const CustomerProfilePage: React.FC<CustomerProfilePageProps> = ({
                             ? 'Cash on Delivery'
                             : order.paymentMethod.toUpperCase()}
                         </p>
+                        {order.couponCode && (order.couponDiscount ?? 0) > 0 && (
+                          <span className="inline-flex items-center gap-1 mt-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-[#0D2B22]">
+                            {lang === 'en'
+                              ? `Promo ${order.couponCode}: -${formatBDT(order.couponDiscount!, lang)}`
+                              : `প্রোমো ${order.couponCode}: -${formatBDT(order.couponDiscount!, lang)}`}
+                          </span>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-3">

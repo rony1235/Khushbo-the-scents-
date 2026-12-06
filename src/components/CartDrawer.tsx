@@ -6,6 +6,7 @@ import {
   Minus,
   Plus,
   ShoppingBag,
+  Tag,
   Trash2,
   Truck,
   X,
@@ -23,6 +24,7 @@ import { CustomBottleArt } from './CustomBottleArt.tsx';
 import { getVariantPricing } from '../utils/pricing.ts';
 import { DEFAULT_SITE_SETTINGS } from '../data/catalog.ts';
 import { InvoiceModal } from './InvoiceModal.tsx';
+import { trackMetaInitiateCheckout } from '../utils/metaPixel.ts';
 
 interface CartDrawerProps {
   open: boolean;
@@ -66,6 +68,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const [error, setError] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState<OrderRecord | null>(null);
   const [invoiceOpen, setInvoiceOpen] = useState(false);
+
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string;
+    discountAmount: number;
+  } | null>(null);
+  const [couponLoading, setCouponLoading] = useState(false);
+  const [couponError, setCouponError] = useState('');
 
   useEffect(() => {
     if (user) {
@@ -116,10 +126,164 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const freeDeliveryUnlocked = hasFreeDeliveryProduct || subtotal >= freeThreshold;
   const deliveryFee =
     subtotal === 0 || freeDeliveryUnlocked ? 0 : zone === 'inside-dhaka' ? insideFee : outsideFee;
-  const total = subtotal + deliveryFee;
+  const couponDiscount = appliedCoupon ? Math.min(subtotal, appliedCoupon.discountAmount) : 0;
+  const total = Math.max(0, subtotal - couponDiscount) + deliveryFee;
   const remainingForFree = hasFreeDeliveryProduct ? 0 : Math.max(0, freeThreshold - subtotal);
 
+  useEffect(() => {
+    if (!appliedCoupon) return;
+    if (subtotal <= 0) {
+      setAppliedCoupon(null);
+      setCouponError('');
+      return;
+    }
+    let cancelled = false;
+    const revalidate = async () => {
+      try {
+        const res = await fetch('/api/coupons/validate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: appliedCoupon.code, subtotal }),
+        });
+        const data = (await res.json()) as {
+          valid?: boolean;
+          discountAmount?: number;
+          coupon?: { code: string };
+          error?: string;
+        };
+        if (cancelled) return;
+        if (!res.ok || !data.valid) {
+          setAppliedCoupon(null);
+          setCouponError(data.error || '');
+          return;
+        }
+        const nextAmt = Math.max(0, Math.round(data.discountAmount || 0));
+        setAppliedCoupon((prev) =>
+          prev && prev.discountAmount === nextAmt
+            ? prev
+            : { code: data.coupon?.code || appliedCoupon.code, discountAmount: nextAmt }
+        );
+      } catch {
+        // Keep existing applied coupon state on transient network glitch
+      }
+    };
+    void revalidate();
+    return () => {
+      cancelled = true;
+    };
+  }, [subtotal, appliedCoupon?.code]);
+
   if (!open) return null;
+
+  const handleApplyCoupon = async () => {
+    const code = couponInput.trim().toUpperCase();
+    if (!code) {
+      setCouponError(lang === 'en' ? 'Please enter a promo code.' : 'প্রোমো কোড লিখুন।');
+      return;
+    }
+    setCouponLoading(true);
+    setCouponError('');
+    try {
+      const res = await fetch('/api/coupons/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, subtotal }),
+      });
+      const data = (await res.json()) as {
+        valid?: boolean;
+        discountAmount?: number;
+        coupon?: { code: string };
+        error?: string;
+      };
+      if (!res.ok || !data.valid) {
+        setAppliedCoupon(null);
+        setCouponError(
+          data.error || (lang === 'en' ? 'Invalid promo code.' : 'সঠিক প্রোমো কোড নয়।')
+        );
+        return;
+      }
+      setAppliedCoupon({
+        code: data.coupon?.code || code,
+        discountAmount: Math.max(0, Math.round(data.discountAmount || 0)),
+      });
+      setCouponInput(data.coupon?.code || code);
+      setCouponError('');
+    } catch {
+      setCouponError(
+        lang === 'en'
+          ? 'Could not verify promo code. Please try again.'
+          : 'প্রোমো কোড যাচাই করা যায়নি।'
+      );
+    } finally {
+      setCouponLoading(false);
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponInput('');
+    setCouponError('');
+  };
+
+  const renderPromoCodeBox = () => (
+    <div className="p-3.5 rounded-2xl bg-[#FAF7F2] border border-[#121212]/10 space-y-2">
+      <label className="flex items-center gap-1.5 text-[11px] font-semibold text-[#121212]">
+        <Tag className="w-3.5 h-3.5 text-[#0D2B22]" />
+        <span>{lang === 'en' ? 'Promo / Coupon Code' : 'প্রোমো / কুপন কোড'}</span>
+      </label>
+
+      {appliedCoupon ? (
+        <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-[#0D2B22]">
+          <div className="flex items-center gap-1.5 min-w-0 font-semibold">
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            <span className="truncate">
+              {lang === 'en'
+                ? `Coupon ${appliedCoupon.code} applied: -${formatBDT(couponDiscount, lang)} OFF`
+                : `কুপন ${appliedCoupon.code} প্রয়োগ হয়েছে: -${formatBDT(couponDiscount, lang)} ছাড়`}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleRemoveCoupon}
+            className="text-[11px] font-semibold text-[#8E2424] hover:underline shrink-0 cursor-pointer"
+          >
+            {lang === 'en' ? 'Remove' : 'মুছুন'}
+          </button>
+        </div>
+      ) : (
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={couponInput}
+            onChange={(e) => {
+              setCouponInput(e.target.value.toUpperCase());
+              if (couponError) setCouponError('');
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                void handleApplyCoupon();
+              }
+            }}
+            placeholder={lang === 'en' ? 'e.g. KHUSHBOO10' : 'যেমন: KHUSHBOO10'}
+            className="flex-1 h-9 px-3 rounded-xl border border-[#121212]/15 bg-white text-xs font-medium uppercase tracking-wide text-[#121212] focus:outline-none focus:border-[#0D2B22]"
+          />
+          <button
+            type="button"
+            disabled={couponLoading || !couponInput.trim()}
+            onClick={() => void handleApplyCoupon()}
+            className="h-9 px-4 rounded-xl bg-[#121212] hover:bg-[#0D2B22] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-45 shrink-0"
+          >
+            {couponLoading ? '...' : lang === 'en' ? 'Apply' : 'প্রয়োগ'}
+          </button>
+        </div>
+      )}
+
+      {couponError && (
+        <p className="text-[11px] text-[#8E2424] font-medium">{couponError}</p>
+      )}
+    </div>
+  );
 
   const handleCheckoutSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -139,6 +303,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
           address,
           zone,
           paymentMethod,
+          couponCode: appliedCoupon?.code,
           items,
         }),
       });
@@ -149,6 +314,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
         return;
       }
       setConfirmedOrder(data.order);
+      setAppliedCoupon(null);
+      setCouponInput('');
+      setCouponError('');
       onOrderComplete(data.order);
       onClearCart();
       setStep('receipt');
@@ -255,9 +423,21 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 </div>
                 {(confirmedOrder.discountTotal ?? 0) > 0 && (
                   <div className="flex justify-between text-[#0D2B22]">
-                    <span>{lang === 'en' ? 'Discount Applied' : 'মোট ছাড়'}</span>
+                    <span>{lang === 'en' ? 'Product Savings' : 'পণ্য ছাড়'}</span>
                     <span className="font-semibold tabular-nums">
                       -{formatBDT(confirmedOrder.discountTotal!, lang)}
+                    </span>
+                  </div>
+                )}
+                {(confirmedOrder.couponDiscount ?? 0) > 0 && (
+                  <div className="flex justify-between text-[#0D2B22] font-medium">
+                    <span>
+                      {lang === 'en'
+                        ? `Promo (${confirmedOrder.couponCode})`
+                        : `প্রোমো (${confirmedOrder.couponCode})`}
+                    </span>
+                    <span className="font-semibold tabular-nums">
+                      -{formatBDT(confirmedOrder.couponDiscount!, lang)}
                     </span>
                   </div>
                 )}
@@ -411,6 +591,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   </div>
                 );
               })}
+
+              {renderPromoCodeBox()}
             </div>
           ) : (
             /* Checkout Form */
@@ -539,6 +721,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 />
               </div>
 
+              {renderPromoCodeBox()}
+
               {error && <p className="text-xs text-[#8E2424] font-medium">{error}</p>}
             </form>
           )}
@@ -560,6 +744,18 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <span className="font-semibold tabular-nums">-{formatBDT(discountSaved, lang)}</span>
                 </div>
               )}
+              {appliedCoupon && couponDiscount > 0 && (
+                <div className="flex justify-between text-[#0D2B22] font-medium">
+                  <span>
+                    {lang === 'en'
+                      ? `Promo (${appliedCoupon.code})`
+                      : `প্রোমো (${appliedCoupon.code})`}
+                  </span>
+                  <span className="font-semibold tabular-nums">
+                    -{formatBDT(couponDiscount, lang)}
+                  </span>
+                </div>
+              )}
               <div className="flex justify-between text-[#121212]/70">
                 <span>{lang === 'en' ? 'Delivery Charge' : 'ডেলিভারি চার্জ'}</span>
                 <span className="font-semibold text-[#121212] tabular-nums">
@@ -575,7 +771,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             {step === 'bag' ? (
               <button
                 type="button"
-                onClick={() => setStep('checkout')}
+                onClick={() => {
+                  trackMetaInitiateCheckout(items, total, siteSettings.metaPixelId);
+                  setStep('checkout');
+                }}
                 className="w-full h-11 rounded-full bg-[#121212] hover:bg-[#0D2B22] text-white text-xs font-semibold tracking-wide transition-colors cursor-pointer"
               >
                 {t.checkout}

@@ -6,6 +6,22 @@ export type ScentFamily = 'oud-woody' | 'amber-spice' | 'floral-fresh' | 'signat
 
 export type DiscountType = 'none' | 'percent' | 'flat';
 
+export type CouponDiscountType = 'percent' | 'flat';
+
+export interface Coupon {
+  id: string;
+  code: string;
+  discountType: CouponDiscountType;
+  discountValue: number;
+  maxDiscountAmount?: number;
+  minOrderAmount: number;
+  expiryDate?: string;
+  maxUses?: number;
+  usedCount: number;
+  active: boolean;
+  createdAt: string;
+}
+
 export type OrderStatus = 'Pending' | 'Confirmed' | 'Shipped' | 'Delivered' | 'Cancelled';
 
 export type ReviewStatus = 'pending' | 'approved' | 'rejected';
@@ -162,6 +178,9 @@ export interface SiteSettings {
   phoneDisplay: string;
   slogan: string;
   sloganBn: string;
+  metaPixelId?: string;
+  metaCapiAccessToken?: string;
+  metaTestEventCode?: string;
 }
 
 export interface CartItem {
@@ -199,6 +218,8 @@ export interface OrderRecord {
   items: OrderItemReceipt[];
   subtotal: number;
   discountTotal?: number;
+  couponCode?: string;
+  couponDiscount?: number;
   deliveryFee: number;
   freeDeliveryApplied?: boolean;
   total: number;

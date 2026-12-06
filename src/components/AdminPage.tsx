@@ -3,8 +3,10 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  CheckSquare,
+  ChevronDown,
   ClipboardList,
-  DollarSign,
+  Download,
   Edit3,
   ExternalLink,
   FileText,
@@ -21,15 +23,15 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
-  ShoppingBag,
   Sparkles,
+  Tag,
   Trash2,
-  Truck,
 } from 'lucide-react';
 import type {
   AdminAnalytics,
   CampaignConfig,
   CategoryCard,
+  Coupon,
   CustomerInquiry,
   HeroSlide,
   OrderRecord,
@@ -47,10 +49,20 @@ import {
   AdminCampaignEditor,
   AdminHomepageContentEditor,
 } from './admin/AdminContentEditors.tsx';
+import { AdminCouponsManager } from './admin/AdminCouponsManager.tsx';
+import { AdminSalesAnalytics } from './admin/AdminSalesAnalytics.tsx';
 import { InvoiceModal } from './InvoiceModal.tsx';
 import { KhushbooLogo } from './KhushbooLogo.tsx';
+import { exportCourierCsv, type CourierProvider } from '../utils/csvExport.ts';
 
-type AdminTab = 'overview' | 'products' | 'orders' | 'inquiries' | 'campaign' | 'content';
+type AdminTab =
+  | 'overview'
+  | 'products'
+  | 'orders'
+  | 'coupons'
+  | 'inquiries'
+  | 'campaign'
+  | 'content';
 
 interface AdminDashboardPayload {
   analytics: AdminAnalytics;
@@ -63,6 +75,7 @@ interface AdminDashboardPayload {
   categories: CategoryCard[];
   campaign: CampaignConfig;
   campaigns?: CampaignConfig[];
+  coupons?: Coupon[];
   siteSettings: SiteSettings;
   inquiries?: CustomerInquiry[];
   newsletterCount: number;
@@ -132,6 +145,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate, onStorefrontSy
   const [updatingOrderNo, setUpdatingOrderNo] = useState<string | null>(null);
   const [orderActionError, setOrderActionError] = useState('');
   const [inspectInvoiceOrder, setInspectInvoiceOrder] = useState<OrderRecord | null>(null);
+  const [selectedOrderNos, setSelectedOrderNos] = useState<string[]>([]);
+  const [courierMenuOpen, setCourierMenuOpen] = useState(false);
 
   const checkAdminStatus = useCallback(async () => {
     setStatusLoading(true);
@@ -479,6 +494,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate, onStorefrontSy
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
     { id: 'products', label: 'Products & Inventory', icon: Package },
     { id: 'orders', label: 'Orders & Delivery', icon: ClipboardList },
+    { id: 'coupons', label: 'Coupons', icon: Tag },
     { id: 'inquiries', label: 'Customer Inquiries', icon: MessageSquare },
     { id: 'campaign', label: 'Campaign Sale', icon: Sparkles },
     { id: 'content', label: 'Homepage & Content', icon: LayoutTemplate },
@@ -651,60 +667,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate, onStorefrontSy
               {/* ============================================================= */}
               {tab === 'overview' && (
                 <div className="space-y-6">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                    <div className="p-5 rounded-2xl bg-[#13171D] border border-white/10">
-                      <div className="flex items-center justify-between text-xs text-slate-400 mb-3">
-                        <span>Total Revenue</span>
-                        <DollarSign className="w-4 h-4 text-[#C8A464]" />
-                      </div>
-                      <p className="text-2xl sm:text-3xl font-bold text-white tabular-nums">
-                        {formatCurrency(analytics?.totalRevenue ?? 0)}
-                      </p>
-                      <p className="text-[11px] text-slate-400 mt-1">
-                        Excludes cancelled orders
-                      </p>
-                    </div>
-
-                    <div className="p-5 rounded-2xl bg-[#13171D] border border-white/10">
-                      <div className="flex items-center justify-between text-xs text-slate-400 mb-3">
-                        <span>Total Orders</span>
-                        <ShoppingBag className="w-4 h-4 text-[#C8A464]" />
-                      </div>
-                      <p className="text-2xl sm:text-3xl font-bold text-white tabular-nums">
-                        {analytics?.totalOrders ?? 0}
-                      </p>
-                      <p className="text-[11px] text-slate-400 mt-1">
-                        {analytics?.cancelledOrdersCount ?? 0} cancelled ·{' '}
-                        {dashboard.newsletterCount} newsletter subscribers
-                      </p>
-                    </div>
-
-                    <div className="p-5 rounded-2xl bg-[#13171D] border border-white/10">
-                      <div className="flex items-center justify-between text-xs text-slate-400 mb-3">
-                        <span>Total Units Sold</span>
-                        <Package className="w-4 h-4 text-[#C8A464]" />
-                      </div>
-                      <p className="text-2xl sm:text-3xl font-bold text-white tabular-nums">
-                        {analytics?.totalUnitsSold ?? 0}
-                      </p>
-                      <p className="text-[11px] text-slate-400 mt-1">
-                        Across {dashboard.products.length} catalog SKUs
-                      </p>
-                    </div>
-
-                    <div className="p-5 rounded-2xl bg-[#13171D] border border-white/10">
-                      <div className="flex items-center justify-between text-xs text-slate-400 mb-3">
-                        <span>Pending Deliveries</span>
-                        <Truck className="w-4 h-4 text-[#C8A464]" />
-                      </div>
-                      <p className="text-2xl sm:text-3xl font-bold text-white tabular-nums">
-                        {analytics?.pendingDeliveries ?? 0}
-                      </p>
-                      <p className="text-[11px] text-slate-400 mt-1">
-                        Pending, Confirmed, or Shipped
-                      </p>
-                    </div>
-                  </div>
+                  <AdminSalesAnalytics
+                    orders={dashboard.orders}
+                    products={dashboard.products}
+                    pendingDeliveriesCount={analytics?.pendingDeliveries ?? 0}
+                    newsletterCount={dashboard.newsletterCount}
+                  />
 
                   {/* Low Stock Alert List (< 5 units remaining) + Recent Orders */}
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -1074,20 +1042,153 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate, onStorefrontSy
                     </div>
                   )}
 
+                  {/* Courier Bulk Selection & CSV Export Bar */}
+                  <div className="p-3.5 sm:px-4 rounded-2xl bg-[#13171D] border border-white/10 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const confirmedIds = dashboard.orders
+                            .filter((o) => o.status === 'Confirmed')
+                            .map((o) => o.orderNumber);
+                          setSelectedOrderNos(confirmedIds);
+                        }}
+                        className="h-8 px-3 rounded-lg bg-[#0D2B22] hover:bg-[#143d31] border border-[#C8A464]/35 text-[#EAD8C8] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <CheckSquare className="w-3.5 h-3.5 text-[#C8A464]" />
+                        <span>
+                          Select All Confirmed (
+                          {dashboard.orders.filter((o) => o.status === 'Confirmed').length})
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const visibleIds = filteredOrders.map((o) => o.orderNumber);
+                          const allVisibleSelected =
+                            visibleIds.length > 0 &&
+                            visibleIds.every((id) => selectedOrderNos.includes(id));
+                          if (allVisibleSelected) {
+                            setSelectedOrderNos((prev) =>
+                              prev.filter((id) => !visibleIds.includes(id))
+                            );
+                          } else {
+                            setSelectedOrderNos((prev) =>
+                              Array.from(new Set([...prev, ...visibleIds]))
+                            );
+                          }
+                        }}
+                        className="h-8 px-3 rounded-lg bg-white/8 hover:bg-white/15 text-slate-200 text-xs font-medium cursor-pointer"
+                      >
+                        {filteredOrders.length > 0 &&
+                        filteredOrders.every((o) => selectedOrderNos.includes(o.orderNumber))
+                          ? 'Deselect Visible'
+                          : 'Select Visible'}
+                      </button>
+
+                      {selectedOrderNos.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedOrderNos([])}
+                          className="h-8 px-2.5 rounded-lg text-slate-400 hover:text-white text-xs cursor-pointer"
+                        >
+                          Clear ({selectedOrderNos.length})
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="relative">
+                      <button
+                        type="button"
+                        disabled={selectedOrderNos.length === 0}
+                        onClick={() => setCourierMenuOpen((prev) => !prev)}
+                        className="h-9 px-4 rounded-xl bg-[#C8A464] hover:bg-[#d8b678] text-[#121212] text-xs font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>
+                          Export Courier CSV
+                          {selectedOrderNos.length > 0 ? ` (${selectedOrderNos.length})` : ''}
+                        </span>
+                        <ChevronDown className="w-3.5 h-3.5" />
+                      </button>
+
+                      {courierMenuOpen && selectedOrderNos.length > 0 && (
+                        <div
+                          className="absolute right-0 mt-2 w-60 rounded-xl bg-[#1A2028] border border-white/15 shadow-2xl py-1.5 z-30"
+                          onMouseLeave={() => setCourierMenuOpen(false)}
+                        >
+                          {(
+                            [
+                              {
+                                id: 'steadfast' as CourierProvider,
+                                name: 'Steadfast Courier (.csv)',
+                                sub: 'Invoice, Name, Address, Phone, Amount, Note',
+                              },
+                              {
+                                id: 'pathao' as CourierProvider,
+                                name: 'Pathao Parcel (.csv)',
+                                sub: 'RecipientName, RecipientPhone, AmountToCollect...',
+                              },
+                              {
+                                id: 'redx' as CourierProvider,
+                                name: 'RedX Parcel (.csv)',
+                                sub: 'Standard RedX bulk parcel upload columns',
+                              },
+                            ] as const
+                          ).map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => {
+                                const chosen = dashboard.orders.filter((o) =>
+                                  selectedOrderNos.includes(o.orderNumber)
+                                );
+                                exportCourierCsv(chosen, opt.id);
+                                setCourierMenuOpen(false);
+                              }}
+                              className="w-full px-3.5 py-2 text-left hover:bg-white/8 transition-colors cursor-pointer"
+                            >
+                              <p className="text-xs font-semibold text-white">{opt.name}</p>
+                              <p className="text-[10px] text-slate-400 truncate">{opt.sub}</p>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
                   {filteredOrders.length === 0 ? (
                     <div className="p-12 rounded-2xl bg-[#13171D] border border-white/10 text-center text-xs text-slate-400">
                       No matching orders found.
                     </div>
                   ) : (
                     <div className="space-y-3">
-                      {filteredOrders.map((order) => (
+                      {filteredOrders.map((order) => {
+                        const isChecked = selectedOrderNos.includes(order.orderNumber);
+                        return (
                         <div
                           key={order.orderNumber}
-                          className="p-4 sm:p-5 rounded-2xl bg-[#13171D] border border-white/10 space-y-3"
+                          className={`p-4 sm:p-5 rounded-2xl bg-[#13171D] border space-y-3 transition-colors ${
+                            isChecked ? 'border-[#C8A464]/60' : 'border-white/10'
+                          }`}
                         >
                           <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-white/10">
                             <div>
                               <div className="flex items-center gap-2.5">
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  onChange={() =>
+                                    setSelectedOrderNos((prev) =>
+                                      prev.includes(order.orderNumber)
+                                        ? prev.filter((id) => id !== order.orderNumber)
+                                        : [...prev, order.orderNumber]
+                                    )
+                                  }
+                                  aria-label={`Select order ${order.orderNumber} for courier export`}
+                                  className="w-4 h-4 accent-[#C8A464] rounded cursor-pointer"
+                                />
                                 <span className="text-sm font-bold text-white tabular-nums">
                                   #{order.orderNumber}
                                 </span>
@@ -1104,6 +1205,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate, onStorefrontSy
                                 {order.freeDeliveryApplied && (
                                   <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-semibold">
                                     Free Delivery
+                                  </span>
+                                )}
+                                {order.couponCode && (order.couponDiscount ?? 0) > 0 && (
+                                  <span className="text-[10px] px-2 py-0.5 rounded bg-[#C8A464]/15 text-[#C8A464] border border-[#C8A464]/30 font-semibold tabular-nums">
+                                    Promo: {order.couponCode} (-৳{order.couponDiscount})
                                   </span>
                                 )}
                               </div>
@@ -1126,6 +1232,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate, onStorefrontSy
                                 </p>
                                 <p className="text-[10px] text-slate-400 tabular-nums">
                                   Delivery: {order.deliveryFee === 0 ? 'Free' : `৳${order.deliveryFee}`}
+                                  {order.couponCode && (order.couponDiscount ?? 0) > 0
+                                    ? ` · Promo -৳${order.couponDiscount}`
+                                    : ''}
                                 </p>
                               </div>
                               <button
@@ -1182,14 +1291,26 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate, onStorefrontSy
                             ))}
                           </div>
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
               )}
 
               {/* ============================================================= */}
-              {/* TAB 4: CUSTOMER INQUIRIES                                     */}
+              {/* TAB 4: PROMO & COUPON CODE MANAGER                            */}
+              {/* ============================================================= */}
+              {tab === 'coupons' && (
+                <AdminCouponsManager
+                  coupons={dashboard.coupons || []}
+                  adminToken={adminToken}
+                  onSaved={handleRefreshAll}
+                />
+              )}
+
+              {/* ============================================================= */}
+              {/* TAB 5: CUSTOMER INQUIRIES                                     */}
               {/* ============================================================= */}
               {tab === 'inquiries' && (
                 <div className="space-y-4">

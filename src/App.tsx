@@ -52,6 +52,13 @@ import { CampaignPage } from './components/CampaignPage.tsx';
 import { AdminPage } from './components/AdminPage.tsx';
 import { CustomerProfilePage } from './components/CustomerProfilePage.tsx';
 import { PolicyAndContactPage } from './components/PolicyPages.tsx';
+import { getVariantPricing } from './utils/pricing.ts';
+import {
+  trackMetaAddToCart,
+  trackMetaPageView,
+  trackMetaPurchase,
+  trackMetaViewContent,
+} from './utils/metaPixel.ts';
 
 function getOrCreateClientKey(): string {
   const existing = window.localStorage.getItem('khushboo_client_key');
@@ -181,6 +188,18 @@ export default function App() {
       .catch(() => {});
   }, [clientKey, refreshCatalog]);
 
+  // Fire Meta Pixel PageView automatically on route change and when Pixel ID loads
+  useEffect(() => {
+    if (currentPath === '/admin') return;
+    trackMetaPageView(siteSettings.metaPixelId);
+  }, [currentPath, siteSettings.metaPixelId]);
+
+  // Fire Meta Pixel ViewContent whenever a fragrance modal opens
+  useEffect(() => {
+    if (!inspectedProduct) return;
+    trackMetaViewContent(inspectedProduct, siteSettings.metaPixelId);
+  }, [inspectedProduct, siteSettings.metaPixelId]);
+
   const handleToggleWishlist = async (productId: string) => {
     setWishlist((prev) =>
       prev.includes(productId) ? prev.filter((id) => id !== productId) : [...prev, productId]
@@ -205,6 +224,11 @@ export default function App() {
   const handleAddToCart = (product: Product, sizeLabel: string, qty = 1) => {
     const sizeObj = product.sizes.find((s) => s.label === sizeLabel) || product.sizes[0];
     if (sizeObj && sizeObj.inStock === false) return;
+
+    if (sizeObj) {
+      const unitValue = getVariantPricing(product, sizeObj).finalPrice * qty;
+      trackMetaAddToCart(product, sizeObj.label, unitValue, siteSettings.metaPixelId);
+    }
 
     setCart((prev) => {
       const existingIdx = prev.findIndex(
@@ -520,6 +544,7 @@ export default function App() {
         onRemoveItem={handleRemoveCartItem}
         onClearCart={() => setCart([])}
         onOrderComplete={(order) => {
+          trackMetaPurchase(order, siteSettings.metaPixelId);
           setUserOrders((prev) => [order, ...prev]);
           refreshCatalog();
         }}

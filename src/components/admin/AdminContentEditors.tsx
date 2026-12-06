@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import {
+  Activity,
   ArrowDown,
   ArrowUp,
   Check,
   CheckCircle2,
   Copy,
   ExternalLink,
+  Eye,
   EyeOff,
   Megaphone,
   Plus,
@@ -841,6 +843,7 @@ export const AdminHomepageContentEditor: React.FC<{
   );
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
+  const [showCapiToken, setShowCapiToken] = useState(false);
 
   const saveEndpoint = async (url: string, body: unknown, label: string) => {
     setSaving(true);
@@ -1797,6 +1800,113 @@ export const AdminHomepageContentEditor: React.FC<{
                   onChange={(e) => setSettings({ ...settings, slogan: e.target.value })}
                   className="w-full h-9 px-3 rounded-lg bg-[#0B0E11] border border-white/10 text-xs text-white"
                 />
+              </div>
+            </div>
+          </div>
+
+          {/* Marketing & Meta Pixel (CAPI) Card */}
+          <div className="p-5 rounded-2xl bg-[#13171D] border border-white/10 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-semibold text-white flex items-center gap-2">
+                  <Activity className="w-4 h-4 text-[#C8A464]" />
+                  <span>Marketing &amp; Meta Pixel (CAPI)</span>
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Automatically tracks PageView, ViewContent, AddToCart, InitiateCheckout, and deduplicated browser + server Purchase events in BDT.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  saveEndpoint(
+                    '/api/admin/settings',
+                    { categories, siteSettings: settings },
+                    'Marketing & Pixel settings'
+                  )
+                }
+                disabled={saving}
+                className="h-9 px-4 rounded-lg bg-[#C8A464] text-[#121212] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>{saving ? 'Saving...' : 'Save Pixel Settings'}</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-[11px] text-slate-300 mb-1">
+                  Meta Pixel ID
+                </label>
+                <input
+                  type="text"
+                  value={settings.metaPixelId || ''}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      metaPixelId: e.target.value.replace(/[^0-9]/g, ''),
+                    })
+                  }
+                  placeholder="e.g. 123456789012345"
+                  className="w-full h-9 px-3 rounded-lg bg-[#0B0E11] border border-white/10 text-xs font-mono text-white tabular-nums focus:outline-none focus:border-[#C8A464]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] text-slate-300 mb-1">
+                  Meta Conversion API (CAPI) Access Token
+                </label>
+                <div className="relative">
+                  <input
+                    type={showCapiToken ? 'text' : 'password'}
+                    value={settings.metaCapiAccessToken || ''}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        metaCapiAccessToken: e.target.value,
+                      })
+                    }
+                    placeholder="EAAG..."
+                    autoComplete="off"
+                    className="w-full h-9 pl-3 pr-9 rounded-lg bg-[#0B0E11] border border-white/10 text-xs font-mono text-white focus:outline-none focus:border-[#C8A464]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCapiToken((prev) => !prev)}
+                    aria-label={showCapiToken ? 'Hide access token' : 'Show access token'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    {showCapiToken ? (
+                      <EyeOff className="w-3.5 h-3.5" />
+                    ) : (
+                      <Eye className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                </div>
+                <p className="text-[10px] text-slate-400 mt-1">
+                  Kept strictly server-side — never exposed to storefront visitors.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-[11px] text-slate-300 mb-1">
+                  Meta Test Event Code (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={settings.metaTestEventCode || ''}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      metaTestEventCode: e.target.value.trim(),
+                    })
+                  }
+                  placeholder="e.g. TEST12345"
+                  className="w-full h-9 px-3 rounded-lg bg-[#0B0E11] border border-white/10 text-xs font-mono text-white focus:outline-none focus:border-[#C8A464]"
+                />
+                <p className="text-[10px] text-slate-400 mt-1">
+                  Leave blank in production; use during Events Manager testing.
+                </p>
               </div>
             </div>
           </div>

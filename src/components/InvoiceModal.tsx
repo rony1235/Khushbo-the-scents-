@@ -193,9 +193,21 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
               </div>
               {(order.discountTotal ?? 0) > 0 && (
                 <div className="flex justify-between text-[#0D2B22]">
-                  <span>Discount Applied</span>
+                  <span>{lang === 'en' ? 'Product Savings' : 'পণ্য ছাড়'}</span>
                   <span className="font-semibold tabular-nums">
                     -{formatBDT(order.discountTotal!, lang)}
+                  </span>
+                </div>
+              )}
+              {(order.couponDiscount ?? 0) > 0 && (
+                <div className="flex justify-between text-[#0D2B22] font-medium">
+                  <span>
+                    {lang === 'en'
+                      ? `Promo Code (${order.couponCode || 'PROMO'})`
+                      : `প্রোমো কোড (${order.couponCode || 'PROMO'})`}
+                  </span>
+                  <span className="font-semibold tabular-nums">
+                    -{formatBDT(order.couponDiscount!, lang)}
                   </span>
                 </div>
               )}

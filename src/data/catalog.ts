@@ -1,6 +1,7 @@
 import type {
   CampaignConfig,
   CategoryCard,
+  Coupon,
   HeroSlide,
   Product,
   SiteSettings,
@@ -1290,4 +1291,32 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   phoneDisplay: '01410040796',
   slogan: 'Scents That Defines Your Presence.',
   sloganBn: 'সুবাস যা আপনার উপস্থিতিকে সংজ্ঞায়িত করে।',
+  metaPixelId: '',
+  metaCapiAccessToken: '',
+  metaTestEventCode: '',
 };
+
+export const DEFAULT_COUPONS: Coupon[] = [
+  {
+    id: 'coupon-khushboo10',
+    code: 'KHUSHBOO10',
+    discountType: 'percent',
+    discountValue: 10,
+    maxDiscountAmount: 500,
+    minOrderAmount: 500,
+    usedCount: 0,
+    active: true,
+    createdAt: '2026-01-01T00:00:00.000Z',
+  },
+  {
+    id: 'coupon-first100',
+    code: 'FIRST100',
+    discountType: 'flat',
+    discountValue: 100,
+    minOrderAmount: 800,
+    usedCount: 0,
+    active: true,
+    createdAt: '2026-01-01T00:00:00.000Z',
+  },
+];
+

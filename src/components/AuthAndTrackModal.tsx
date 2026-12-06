@@ -374,6 +374,13 @@ export const AuthAndTrackModal: React.FC<AuthAndTrackModalProps> = ({
                   {trackedOrder.city} · {trackedOrder.items.length} item(s) ·{' '}
                   <strong className="tabular-nums">{formatBDT(trackedOrder.total, lang)}</strong>
                 </p>
+                {trackedOrder.couponCode && (trackedOrder.couponDiscount ?? 0) > 0 && (
+                  <p className="text-[11px] font-semibold text-[#0D2B22] tabular-nums">
+                    {lang === 'en'
+                      ? `Promo ${trackedOrder.couponCode}: -${formatBDT(trackedOrder.couponDiscount!, lang)}`
+                      : `প্রোমো ${trackedOrder.couponCode}: -${formatBDT(trackedOrder.couponDiscount!, lang)}`}
+                  </p>
+                )}
               </div>
             )}
           </div>

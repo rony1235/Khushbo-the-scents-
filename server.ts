@@ -6,6 +6,7 @@ import {
   DEFAULT_CAMPAIGN,
   DEFAULT_CAMPAIGNS,
   DEFAULT_CATEGORIES,
+  DEFAULT_COUPONS,
   DEFAULT_SITE_SETTINGS,
   DEFAULT_TESTIMONIALS_META,
   HERO_SLIDES,
@@ -18,6 +19,7 @@ import type {
   AuthUser,
   CampaignConfig,
   CategoryCard,
+  Coupon,
   CustomerInquiry,
   HeroSlide,
   LowStockVariant,
@@ -66,6 +68,7 @@ interface StoreData {
   categories: CategoryCard[];
   campaign: CampaignConfig;
   campaigns: CampaignConfig[];
+  coupons: Coupon[];
   siteSettings: SiteSettings;
 }
 
@@ -107,6 +110,279 @@ function normalizeProduct(p: Product): Product {
   };
 }
 
+function getDhakaTodayDateString(): string {
+  return new Date(Date.now() + 6 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+function sanitizeSiteSettingsForPublic(settings: SiteSettings): SiteSettings {
+  const { metaCapiAccessToken: _token, metaTestEventCode: _test, ...publicSettings } = settings;
+  return publicSettings;
+}
+
+function sha256Hex(value: string): string {
+  return crypto.createHash('sha256').update(value).digest('hex');
+}
+
+function formatBdPhoneForMeta(raw: string): string {
+  const digits = raw.replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('880')) return digits;
+  if (digits.startsWith('0')) return `88${digits}`;
+  return digits;
+}
+
+async function sendMetaCapiPurchaseEvent(
+  order: OrderRecord,
+  req: express.Request,
+  settings: SiteSettings
+): Promise<void> {
+  const pixelId = (settings.metaPixelId || '').trim();
+  const accessToken = (settings.metaCapiAccessToken || '').trim();
+  if (!pixelId || !accessToken) return;
+
+  const userData: Record<string, unknown> = {};
+  if (order.email) {
+    userData.em = [sha256Hex(order.email.trim().toLowerCase())];
+  }
+  const metaPhone = formatBdPhoneForMeta(order.phone || '');
+  if (metaPhone) {
+    userData.ph = [sha256Hex(metaPhone)];
+  }
+  if (order.customerName) {
+    const firstName = order.customerName.trim().toLowerCase().split(/\s+/)[0];
+    if (firstName) userData.fn = [sha256Hex(firstName)];
+  }
+  if (order.city) {
+    userData.ct = [sha256Hex(order.city.trim().toLowerCase().replace(/[^a-z0-9]/g, ''))];
+  }
+  userData.country = [sha256Hex('bd')];
+
+  const forwarded = req.headers['x-forwarded-for'];
+  const clientIp =
+    typeof forwarded === 'string'
+      ? forwarded.split(',')[0].trim()
+      : req.socket?.remoteAddress || undefined;
+  const userAgent =
+    typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : undefined;
+  if (clientIp) userData.client_ip_address = clientIp;
+  if (userAgent) userData.client_user_agent = userAgent;
+
+  const numItems = order.items.reduce((sum, item) => sum + item.quantity, 0);
+  const eventPayload: Record<string, unknown> = {
+    event_name: 'Purchase',
+    event_time: Math.floor(Date.now() / 1000),
+    event_id: `purchase_${order.orderNumber}`,
+    action_source: 'website',
+    user_data: userData,
+    custom_data: {
+      currency: 'BDT',
+      value: order.total,
+      order_id: order.orderNumber,
+      content_type: 'product',
+      content_ids: order.items.map((item) => item.productId),
+      num_items: numItems,
+      contents: order.items.map((item) => ({
+        id: item.productId,
+        quantity: item.quantity,
+        item_price: item.unitPrice,
+      })),
+    },
+  };
+
+  const body: Record<string, unknown> = { data: [eventPayload] };
+  const testCode = (settings.metaTestEventCode || '').trim();
+  if (testCode) {
+    body.test_event_code = testCode;
+  }
+
+  try {
+    const endpoint = `https://graph.facebook.com/v20.0/${encodeURIComponent(
+      pixelId
+    )}/events?access_token=${encodeURIComponent(accessToken)}`;
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      console.warn(`Meta CAPI Purchase returned ${response.status}: ${errText.slice(0, 240)}`);
+    }
+  } catch (err) {
+    console.warn('Meta CAPI Purchase request failed:', err instanceof Error ? err.message : err);
+  }
+}
+
+function normalizeCouponRecord(raw: Partial<Coupon>, idx = 0): Coupon {
+  const code =
+    typeof raw.code === 'string' && raw.code.trim()
+      ? raw.code.trim().toUpperCase()
+      : `PROMO${idx + 1}`;
+  const discountType = raw.discountType === 'flat' ? 'flat' : 'percent';
+  const discountValue = Math.max(0, Number(raw.discountValue) || 0);
+  const maxDiscountAmount =
+    discountType === 'percent' &&
+    typeof raw.maxDiscountAmount === 'number' &&
+    Number.isFinite(raw.maxDiscountAmount) &&
+    raw.maxDiscountAmount > 0
+      ? Math.round(raw.maxDiscountAmount)
+      : undefined;
+  const minOrderAmount =
+    typeof raw.minOrderAmount === 'number' && Number.isFinite(raw.minOrderAmount)
+      ? Math.max(0, Math.round(raw.minOrderAmount))
+      : 0;
+  const expiryDate =
+    typeof raw.expiryDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.expiryDate.trim())
+      ? raw.expiryDate.trim()
+      : undefined;
+  const maxUses =
+    typeof raw.maxUses === 'number' && Number.isFinite(raw.maxUses) && raw.maxUses >= 1
+      ? Math.floor(raw.maxUses)
+      : undefined;
+  const usedCount =
+    typeof raw.usedCount === 'number' && Number.isFinite(raw.usedCount)
+      ? Math.max(0, Math.floor(raw.usedCount))
+      : 0;
+  return {
+    id:
+      typeof raw.id === 'string' && raw.id.trim()
+        ? raw.id.trim()
+        : `coupon-${code.toLowerCase()}`,
+    code,
+    discountType,
+    discountValue: discountType === 'percent' ? Math.min(100, discountValue) : Math.round(discountValue),
+    maxDiscountAmount,
+    minOrderAmount,
+    expiryDate,
+    maxUses,
+    usedCount,
+    active: raw.active !== false,
+    createdAt:
+      typeof raw.createdAt === 'string' && raw.createdAt
+        ? raw.createdAt
+        : new Date().toISOString(),
+  };
+}
+
+function evaluateCoupon(
+  coupon: Coupon,
+  subtotal: number
+): { valid: true; discountAmount: number } | { valid: false; error: string } {
+  if (!coupon.active) {
+    return { valid: false, error: `Promo code ${coupon.code} is currently inactive.` };
+  }
+  if (coupon.expiryDate) {
+    const todayDhaka = getDhakaTodayDateString();
+    if (todayDhaka > coupon.expiryDate) {
+      return { valid: false, error: `Promo code ${coupon.code} has expired.` };
+    }
+  }
+  if (typeof coupon.maxUses === 'number' && coupon.maxUses > 0 && coupon.usedCount >= coupon.maxUses) {
+    return { valid: false, error: `Promo code ${coupon.code} has reached its usage limit.` };
+  }
+  const minSpend = coupon.minOrderAmount || 0;
+  if (subtotal < minSpend) {
+    return {
+      valid: false,
+      error: `Minimum order of ৳${minSpend.toLocaleString('en-US')} required for ${coupon.code}.`,
+    };
+  }
+  let rawDiscount =
+    coupon.discountType === 'percent'
+      ? Math.round((subtotal * coupon.discountValue) / 100)
+      : Math.round(coupon.discountValue);
+  if (
+    coupon.discountType === 'percent' &&
+    typeof coupon.maxDiscountAmount === 'number' &&
+    coupon.maxDiscountAmount > 0
+  ) {
+    rawDiscount = Math.min(rawDiscount, coupon.maxDiscountAmount);
+  }
+  const discountAmount = Math.max(0, Math.min(subtotal, rawDiscount));
+  return { valid: true, discountAmount };
+}
+
+function sanitizeCouponInput(
+  body: unknown,
+  existing?: Coupon
+): { coupon: Coupon } | { error: string } {
+  if (!body || typeof body !== 'object') {
+    return { error: 'Invalid coupon payload.' };
+  }
+  const r = body as Record<string, unknown>;
+  const code = typeof r.code === 'string' ? r.code.trim().toUpperCase() : '';
+  if (!/^[A-Z0-9_-]{2,32}$/.test(code)) {
+    return {
+      error: 'Coupon code must be 2–32 characters using only letters, numbers, hyphens, or underscores.',
+    };
+  }
+  const discountType = r.discountType === 'flat' ? 'flat' : r.discountType === 'percent' ? 'percent' : null;
+  if (!discountType) {
+    return { error: 'Discount type must be percent or flat.' };
+  }
+  const rawVal = Number(r.discountValue);
+  if (!Number.isFinite(rawVal) || rawVal <= 0) {
+    return { error: 'Discount value must be greater than 0.' };
+  }
+  if (discountType === 'percent' && rawVal > 100) {
+    return { error: 'Percentage discount cannot exceed 100%.' };
+  }
+  const discountValue = discountType === 'percent' ? Math.round(rawVal * 100) / 100 : Math.round(rawVal);
+
+  let maxDiscountAmount: number | undefined;
+  if (discountType === 'percent' && r.maxDiscountAmount !== '' && r.maxDiscountAmount !== null && r.maxDiscountAmount !== undefined) {
+    const rawCap = Number(r.maxDiscountAmount);
+    if (!Number.isFinite(rawCap) || rawCap <= 0) {
+      return { error: 'Max discount cap must be a positive number or left blank.' };
+    }
+    maxDiscountAmount = Math.round(rawCap);
+  }
+
+  const rawMin =
+    r.minOrderAmount === '' || r.minOrderAmount === null || r.minOrderAmount === undefined
+      ? 0
+      : Number(r.minOrderAmount);
+  if (!Number.isFinite(rawMin) || rawMin < 0) {
+    return { error: 'Minimum order amount must be 0 or greater.' };
+  }
+  const minOrderAmount = Math.round(rawMin);
+
+  let expiryDate: string | undefined;
+  if (typeof r.expiryDate === 'string' && r.expiryDate.trim()) {
+    const cleanedDate = r.expiryDate.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanedDate)) {
+      return { error: 'Expiry date must use YYYY-MM-DD format.' };
+    }
+    expiryDate = cleanedDate;
+  }
+
+  let maxUses: number | undefined;
+  if (r.maxUses !== '' && r.maxUses !== null && r.maxUses !== undefined) {
+    const rawMaxUses = Number(r.maxUses);
+    if (!Number.isInteger(rawMaxUses) || rawMaxUses < 1) {
+      return { error: 'Usage limit must be a whole number of at least 1, or left blank for unlimited.' };
+    }
+    maxUses = rawMaxUses;
+  }
+
+  return {
+    coupon: {
+      id: existing?.id || `coupon-${crypto.randomBytes(4).toString('hex')}`,
+      code,
+      discountType,
+      discountValue,
+      maxDiscountAmount,
+      minOrderAmount,
+      expiryDate,
+      maxUses,
+      usedCount: existing?.usedCount ?? 0,
+      active: typeof r.active === 'boolean' ? r.active : existing ? existing.active : true,
+      createdAt: existing?.createdAt || new Date().toISOString(),
+    },
+  };
+}
+
 function createInitialStore(): StoreData {
   return {
     users: [],
@@ -124,6 +400,7 @@ function createInitialStore(): StoreData {
     categories: cloneDefault(DEFAULT_CATEGORIES),
     campaign: cloneDefault(DEFAULT_CAMPAIGN),
     campaigns: cloneDefault(DEFAULT_CAMPAIGNS),
+    coupons: cloneDefault(DEFAULT_COUPONS),
     siteSettings: cloneDefault(DEFAULT_SITE_SETTINGS),
   };
 }
@@ -244,6 +521,10 @@ function ensureStore(): StoreData {
         })
       : [];
 
+    const coupons: Coupon[] = Array.isArray(parsed.coupons)
+      ? parsed.coupons.map((c, idx) => normalizeCouponRecord(c, idx))
+      : ((needsResave = true), cloneDefault(DEFAULT_COUPONS));
+
     const store: StoreData = {
       users: Array.isArray(parsed.users) ? parsed.users : [],
       orders: normalizedOrders,
@@ -265,6 +546,7 @@ function ensureStore(): StoreData {
       categories,
       campaign,
       campaigns,
+      coupons,
       siteSettings,
     };
 
@@ -745,7 +1027,7 @@ async function createServer() {
       categories: store.categories,
       campaign: store.campaigns.find((c) => c.enabled) || store.campaigns[0] || store.campaign,
       campaigns: store.campaigns,
-      siteSettings: store.siteSettings,
+      siteSettings: sanitizeSiteSettingsForPublic(store.siteSettings),
     });
   });
 
@@ -1035,7 +1317,45 @@ async function createServer() {
     res.json({ wishlist: store.wishlists[ownerKey] || [] });
   });
 
-  // Order creation with authoritative server-side discount, free-delivery, and stock deduction
+  // Promo / Coupon Code validation endpoint
+  app.post('/api/coupons/validate', (req, res) => {
+    const code = typeof req.body?.code === 'string' ? req.body.code.trim().toUpperCase() : '';
+    const rawSubtotal = Number(req.body?.subtotal);
+    const subtotal = Number.isFinite(rawSubtotal) && rawSubtotal >= 0 ? Math.round(rawSubtotal) : 0;
+
+    if (!code) {
+      res.status(400).json({ error: 'Please enter a promo code.' });
+      return;
+    }
+
+    const store = ensureStore();
+    const coupon = store.coupons.find((c) => c.code.toUpperCase() === code);
+    if (!coupon) {
+      res.status(404).json({ error: 'Invalid promo code. Please check and try again.' });
+      return;
+    }
+
+    const result = evaluateCoupon(coupon, subtotal);
+    if (!result.valid) {
+      res.status(400).json({ error: result.error });
+      return;
+    }
+
+    res.json({
+      valid: true,
+      discountAmount: result.discountAmount,
+      coupon: {
+        id: coupon.id,
+        code: coupon.code,
+        discountType: coupon.discountType,
+        discountValue: coupon.discountValue,
+        maxDiscountAmount: coupon.maxDiscountAmount,
+        minOrderAmount: coupon.minOrderAmount,
+      },
+    });
+  });
+
+  // Order creation with authoritative server-side discount, coupon, free-delivery, and stock deduction
   app.post('/api/orders', (req, res) => {
     const customerName = typeof req.body?.customerName === 'string' ? req.body.customerName.trim() : '';
     const phone = typeof req.body?.phone === 'string' ? req.body.phone.trim() : '';
@@ -1047,6 +1367,8 @@ async function createServer() {
       req.body?.paymentMethod === 'bkash' || req.body?.paymentMethod === 'nagad'
         ? req.body.paymentMethod
         : 'cod';
+    const rawCouponCode =
+      typeof req.body?.couponCode === 'string' ? req.body.couponCode.trim().toUpperCase() : '';
     const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
 
     if (customerName.length < 2 || phone.length < 8 || address.length < 5 || city.length < 2) {
@@ -1132,10 +1454,30 @@ async function createServer() {
       });
     }
 
-    // Apply stock deductions atomically after all validations pass
+    let appliedCoupon: Coupon | undefined;
+    let couponDiscount = 0;
+    if (rawCouponCode) {
+      const matchedCoupon = store.coupons.find((c) => c.code.toUpperCase() === rawCouponCode);
+      if (!matchedCoupon) {
+        res.status(400).json({ error: `Invalid promo code ${rawCouponCode}.` });
+        return;
+      }
+      const couponEval = evaluateCoupon(matchedCoupon, subtotal);
+      if (!couponEval.valid) {
+        res.status(400).json({ error: couponEval.error });
+        return;
+      }
+      appliedCoupon = matchedCoupon;
+      couponDiscount = couponEval.discountAmount;
+    }
+
+    // Apply stock deductions and coupon usage count atomically after all validations pass
     for (const { sizeObj, qty } of deductions) {
       sizeObj.stock = Math.max(0, (sizeObj.stock ?? 0) - qty);
       sizeObj.sold = (sizeObj.sold ?? 0) + qty;
+    }
+    if (appliedCoupon) {
+      appliedCoupon.usedCount = (appliedCoupon.usedCount || 0) + 1;
     }
 
     const freeThreshold = store.siteSettings.freeDeliveryThreshold ?? 2500;
@@ -1145,7 +1487,7 @@ async function createServer() {
         : store.siteSettings.outsideDhakaDeliveryFee ?? 120;
     const freeDeliveryApplied = hasFreeDeliveryItem || subtotal >= freeThreshold;
     const deliveryFee = freeDeliveryApplied ? 0 : baseDelivery;
-    const total = subtotal + deliveryFee;
+    const total = Math.max(0, subtotal - couponDiscount) + deliveryFee;
 
     store.orderSeq += 1;
     const orderNumber = `KHB-${store.orderSeq}`;
@@ -1192,6 +1534,8 @@ async function createServer() {
       items: receiptItems,
       subtotal,
       discountTotal,
+      couponCode: appliedCoupon ? appliedCoupon.code : undefined,
+      couponDiscount: couponDiscount > 0 ? couponDiscount : undefined,
       deliveryFee,
       freeDeliveryApplied,
       total,
@@ -1201,6 +1545,9 @@ async function createServer() {
 
     store.orders.unshift(order);
     saveStore(store);
+
+    // Fire server-side Meta Conversion API Purchase event asynchronously if configured
+    void sendMetaCapiPurchaseEvent(order, req, store.siteSettings);
 
     res.status(201).json({ order });
   });
@@ -1224,6 +1571,8 @@ async function createServer() {
         items: order.items,
         subtotal: order.subtotal,
         discountTotal: order.discountTotal,
+        couponCode: order.couponCode,
+        couponDiscount: order.couponDiscount,
         deliveryFee: order.deliveryFee,
         freeDeliveryApplied: order.freeDeliveryApplied,
         total: order.total,
@@ -1393,6 +1742,7 @@ async function createServer() {
       categories: store.categories,
       campaign: store.campaigns.find((c) => c.enabled) || store.campaigns[0] || store.campaign,
       campaigns: store.campaigns,
+      coupons: store.coupons,
       siteSettings: store.siteSettings,
       inquiries: store.inquiries,
       newsletterCount: store.newsletterSubscribers.length,
@@ -2012,6 +2362,18 @@ async function createServer() {
           typeof s.sloganBn === 'string' && s.sloganBn.trim()
             ? s.sloganBn.trim()
             : store.siteSettings.sloganBn,
+        metaPixelId:
+          typeof s.metaPixelId === 'string'
+            ? s.metaPixelId.trim().replace(/[^0-9]/g, '')
+            : store.siteSettings.metaPixelId || '',
+        metaCapiAccessToken:
+          typeof s.metaCapiAccessToken === 'string'
+            ? s.metaCapiAccessToken.trim()
+            : store.siteSettings.metaCapiAccessToken || '',
+        metaTestEventCode:
+          typeof s.metaTestEventCode === 'string'
+            ? s.metaTestEventCode.trim()
+            : store.siteSettings.metaTestEventCode || '',
       };
     }
 
@@ -2020,6 +2382,73 @@ async function createServer() {
       categories: store.categories,
       siteSettings: store.siteSettings,
     });
+  });
+
+  // Coupons & Promo Codes CRUD
+  app.post('/api/admin/coupons', requireAdmin, (req, res) => {
+    const parsed = sanitizeCouponInput(req.body);
+    if ('error' in parsed) {
+      res.status(400).json({ error: parsed.error });
+      return;
+    }
+    const store = ensureStore();
+    if (store.coupons.some((c) => c.code.toUpperCase() === parsed.coupon.code)) {
+      res.status(400).json({ error: `Promo code ${parsed.coupon.code} already exists.` });
+      return;
+    }
+    store.coupons.unshift(parsed.coupon);
+    saveStore(store);
+    res.status(201).json({ coupon: parsed.coupon, coupons: store.coupons });
+  });
+
+  app.put('/api/admin/coupons/:id', requireAdmin, (req, res) => {
+    const store = ensureStore();
+    const idx = store.coupons.findIndex((c) => c.id === req.params.id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Coupon not found.' });
+      return;
+    }
+    const existing = store.coupons[idx];
+    const parsed = sanitizeCouponInput(req.body, existing);
+    if ('error' in parsed) {
+      res.status(400).json({ error: parsed.error });
+      return;
+    }
+    if (
+      store.coupons.some(
+        (c, i) => i !== idx && c.code.toUpperCase() === parsed.coupon.code
+      )
+    ) {
+      res.status(400).json({ error: `Another promo code already uses ${parsed.coupon.code}.` });
+      return;
+    }
+    store.coupons[idx] = parsed.coupon;
+    saveStore(store);
+    res.json({ coupon: parsed.coupon, coupons: store.coupons });
+  });
+
+  app.patch('/api/admin/coupons/:id/toggle', requireAdmin, (req, res) => {
+    const store = ensureStore();
+    const coupon = store.coupons.find((c) => c.id === req.params.id);
+    if (!coupon) {
+      res.status(404).json({ error: 'Coupon not found.' });
+      return;
+    }
+    coupon.active = typeof req.body?.active === 'boolean' ? req.body.active : !coupon.active;
+    saveStore(store);
+    res.json({ coupon, coupons: store.coupons });
+  });
+
+  app.delete('/api/admin/coupons/:id', requireAdmin, (req, res) => {
+    const store = ensureStore();
+    const idx = store.coupons.findIndex((c) => c.id === req.params.id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Coupon not found.' });
+      return;
+    }
+    store.coupons.splice(idx, 1);
+    saveStore(store);
+    res.json({ deleted: true, coupons: store.coupons });
   });
 
   const isProd = process.env.NODE_ENV === 'production';
