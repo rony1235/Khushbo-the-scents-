@@ -19,6 +19,14 @@ export const PRESET_BOTTLE_SIZES: PresetBottleSizeSpec[] = [
     vesselSubtitleBn: '৩মিলি ক্রিস্টাল ভায়াল',
   },
   {
+    label: '3.5ml',
+    labelBn: '৩.৫মিলি',
+    defaultPrice: 540,
+    bottleScale: 0.9,
+    vesselSubtitle: '3.5ml Crystal Vial',
+    vesselSubtitleBn: '৩.৫মিলি ক্রিস্টাল ভায়াল',
+  },
+  {
     label: '4ml',
     labelBn: '৪মিলি',
     defaultPrice: 590,
