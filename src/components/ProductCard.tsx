@@ -280,7 +280,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           >
             {formatBDT(pricing.finalPrice, lang)}
           </span>
-          {pricing.compareAtPrice && (
+          {pricing.hasDiscount && pricing.compareAtPrice && (
             <span
               className={`text-[11px] sm:text-xs line-through tabular-nums ${
                 isEmerald ? 'text-white/45' : 'text-[#121212]/40'
@@ -289,7 +289,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               {formatBDT(pricing.compareAtPrice, lang)}
             </span>
           )}
-          {pricing.discountPercentEffective && (
+          {pricing.hasDiscount && pricing.discountPercentEffective && (
             <span className="text-[10px] sm:text-[11px] font-semibold text-[#C86452]">
               ({pricing.discountPercentEffective}% off)
             </span>

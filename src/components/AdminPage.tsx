@@ -123,6 +123,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate, onStorefrontSy
     isNew: boolean;
   }>({ open: false, product: null, isNew: false });
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmResetDiscounts, setConfirmResetDiscounts] = useState(false);
+  const [resettingDiscounts, setResettingDiscounts] = useState(false);
 
   // Orders tab state
   const [orderStatusFilter, setOrderStatusFilter] = useState<'all' | OrderStatus>('all');
@@ -243,6 +245,25 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate, onStorefrontSy
       }
     } catch {
       // ignore
+    }
+  };
+
+  const handleResetAllDiscounts = async () => {
+    if (!adminToken) return;
+    setResettingDiscounts(true);
+    try {
+      const res = await fetch('/api/admin/products/reset-discounts', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      if (res.ok) {
+        setConfirmResetDiscounts(false);
+        await handleRefreshAll();
+      }
+    } catch {
+      // ignore
+    } finally {
+      setResettingDiscounts(false);
     }
   };
 
@@ -558,7 +579,40 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate, onStorefrontSy
               Changes save persistently to the server database &amp; immediately reflect on the storefront.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {tab === 'products' && (
+              confirmResetDiscounts ? (
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-red-500/15 border border-red-400/35">
+                  <span className="text-[11px] font-medium text-red-200">
+                    Clear all product discounts?
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleResetAllDiscounts}
+                    disabled={resettingDiscounts}
+                    className="h-7 px-2.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                  >
+                    {resettingDiscounts ? 'Clearing...' : 'Confirm'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmResetDiscounts(false)}
+                    disabled={resettingDiscounts}
+                    className="h-7 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 text-[11px] cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmResetDiscounts(true)}
+                  className="h-9 px-3 rounded-xl bg-[#13171D] hover:bg-red-500/15 border border-white/15 hover:border-red-400/35 text-xs font-medium text-slate-200 hover:text-red-200 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <span>Reset All Discounts</span>
+                </button>
+              )
+            )}
             <button
               type="button"
               onClick={handleRefreshAll}
@@ -865,7 +919,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate, onStorefrontSy
                               </div>
 
                               <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                                {pricing?.discountBadgeEn && (
+                                {pricing?.hasDiscount && pricing.discountBadgeEn && (
                                   <span className="px-2 py-0.5 rounded bg-red-500/20 text-red-300 text-[10px] font-semibold">
                                     {pricing.discountBadgeEn}
                                   </span>

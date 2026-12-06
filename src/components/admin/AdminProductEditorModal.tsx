@@ -196,8 +196,26 @@ export const AdminProductEditorModal: React.FC<AdminProductEditorModalProps> = (
     setSaving(true);
     setError('');
 
-    const payload = {
+    const effectiveDiscountType: DiscountType =
+      form.discountType === 'percent' || form.discountType === 'flat'
+        ? form.discountType
+        : 'none';
+    const effectiveDiscountValue =
+      effectiveDiscountType === 'none' ? 0 : Math.max(0, Number(form.discountValue) || 0);
+    const isDiscountActive = effectiveDiscountType !== 'none' && effectiveDiscountValue > 0;
+
+    const payload: Product = {
       ...form,
+      discountType: isDiscountActive ? effectiveDiscountType : 'none',
+      discountValue: isDiscountActive ? effectiveDiscountValue : 0,
+      discountPercent:
+        isDiscountActive && effectiveDiscountType === 'percent'
+          ? effectiveDiscountValue
+          : undefined,
+      sizes: form.sizes.map((s) => ({
+        ...s,
+        originalPrice: isDiscountActive ? s.originalPrice : undefined,
+      })),
       topNotes: topNotesStr
         .split(',')
         .map((s) => s.trim())
@@ -453,13 +471,19 @@ export const AdminProductEditorModal: React.FC<AdminProductEditorModalProps> = (
                 <div className="flex gap-2">
                   <select
                     value={form.discountType || 'none'}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        discountType: e.target.value as DiscountType,
-                        discountValue: e.target.value === 'none' ? 0 : form.discountValue || 10,
-                      })
-                    }
+                    onChange={(e) => {
+                      const nextType = e.target.value as DiscountType;
+                      setForm((prev) => ({
+                        ...prev,
+                        discountType: nextType,
+                        discountValue: nextType === 'none' ? 0 : prev.discountValue || 10,
+                        discountPercent: undefined,
+                        sizes:
+                          nextType === 'none'
+                            ? prev.sizes.map((sz) => ({ ...sz, originalPrice: undefined }))
+                            : prev.sizes,
+                      }));
+                    }}
                     className="h-9 px-2.5 rounded-lg bg-[#13171D] border border-white/10 text-xs text-white"
                   >
                     <option value="none">No Discount</option>

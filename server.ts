@@ -87,14 +87,20 @@ function cloneDefault<T>(val: T): T {
 }
 
 function normalizeProduct(p: Product): Product {
+  const discountType = p.discountType ?? (p.discountPercent ? 'percent' : 'none');
+  const discountValue =
+    discountType === 'none' ? 0 : Math.max(0, Number(p.discountValue ?? p.discountPercent ?? 0));
+  const hasDiscount = discountType !== 'none' && discountValue > 0;
   return {
     ...p,
-    discountType: p.discountType ?? (p.discountPercent ? 'percent' : 'none'),
-    discountValue: Number(p.discountValue ?? p.discountPercent ?? 0),
+    discountType: hasDiscount ? discountType : 'none',
+    discountValue: hasDiscount ? discountValue : 0,
+    discountPercent: hasDiscount && discountType === 'percent' ? discountValue : undefined,
     isFreeDelivery: Boolean(p.isFreeDelivery),
     isFeatured: Boolean(p.isFeatured),
     sizes: (Array.isArray(p.sizes) ? p.sizes : []).map((s) => ({
       ...s,
+      originalPrice: hasDiscount ? s.originalPrice : undefined,
       stock: typeof s.stock === 'number' && Number.isFinite(s.stock) ? Math.max(0, Math.floor(s.stock)) : 20,
       sold: typeof s.sold === 'number' && Number.isFinite(s.sold) ? Math.max(0, Math.floor(s.sold)) : 0,
     })),
@@ -534,6 +540,22 @@ function sanitizeProductInput(raw: unknown, existing?: Product): Product | null 
       ? scentRaw
       : 'oud-woody';
 
+  const discountTypeRaw = typeof r.discountType === 'string' ? r.discountType : 'none';
+  const parsedDiscountType =
+    discountTypeRaw === 'percent' || discountTypeRaw === 'flat' ? discountTypeRaw : 'none';
+  const discountValue =
+    parsedDiscountType === 'none'
+      ? 0
+      : Math.max(
+          0,
+          Math.min(
+            parsedDiscountType === 'percent' ? 95 : 100000,
+            Math.round(Number(r.discountValue) || 0)
+          )
+        );
+  const discountType = discountValue > 0 ? parsedDiscountType : 'none';
+  const hasActiveDiscount = discountType !== 'none' && discountValue > 0;
+
   const rawSizes = Array.isArray(r.sizes) ? r.sizes : [];
   const sizes: ProductSizeOption[] = [];
   for (const rs of rawSizes) {
@@ -549,7 +571,9 @@ function sanitizeProductInput(raw: unknown, existing?: Product): Product | null 
       labelBn: typeof s.labelBn === 'string' && s.labelBn.trim() ? s.labelBn.trim() : label,
       price: Math.round(price),
       originalPrice:
-        s.originalPrice && Number(s.originalPrice) > price ? Math.round(Number(s.originalPrice)) : undefined,
+        hasActiveDiscount && s.originalPrice && Number(s.originalPrice) > price
+          ? Math.round(Number(s.originalPrice))
+          : undefined,
       bottleScale:
         Number.isFinite(Number(s.bottleScale)) && Number(s.bottleScale) > 0
           ? Number(s.bottleScale)
@@ -573,17 +597,6 @@ function sanitizeProductInput(raw: unknown, existing?: Product): Product | null 
   }
 
   if (sizes.length === 0) return null;
-
-  const discountTypeRaw = typeof r.discountType === 'string' ? r.discountType : 'none';
-  const discountType =
-    discountTypeRaw === 'percent' || discountTypeRaw === 'flat' ? discountTypeRaw : 'none';
-  const discountValue =
-    discountType === 'none'
-      ? 0
-      : Math.max(
-          0,
-          Math.min(discountType === 'percent' ? 95 : 100000, Math.round(Number(r.discountValue) || 0))
-        );
 
   const defaultIdxRaw = Number(r.defaultSizeIndex);
   const defaultSizeIndex =
@@ -1497,6 +1510,23 @@ async function createServer() {
     store.campaign.productIds = store.campaign.productIds.filter((id) => id !== req.params.id);
     saveStore(store);
     res.json({ deleted: true, analytics: computeAnalytics(store) });
+  });
+
+  // Bulk Reset All Discounts across all products
+  app.post('/api/admin/products/reset-discounts', requireAdmin, (_req, res) => {
+    const store = ensureStore();
+    store.products = store.products.map((p) => ({
+      ...p,
+      discountType: 'none',
+      discountValue: 0,
+      discountPercent: undefined,
+      sizes: p.sizes.map((sz) => ({
+        ...sz,
+        originalPrice: undefined,
+      })),
+    }));
+    saveStore(store);
+    res.json({ products: store.products, analytics: computeAnalytics(store) });
   });
 
   // Order status management + automatic stock restore / re-deduction
