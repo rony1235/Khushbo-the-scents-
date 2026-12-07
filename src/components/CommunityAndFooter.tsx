@@ -52,6 +52,22 @@ export const TestimonialsSection: React.FC<TestimonialsProps> = ({
   const visibleTestimonials = testimonials.filter(
     (item) => item.status !== 'pending' && item.status !== 'rejected'
   );
+  const realCount = visibleTestimonials.length;
+  const realAverageRating =
+    realCount > 0
+      ? Math.round(
+          (visibleTestimonials.reduce(
+            (sum, item) =>
+              sum +
+              (typeof item.rating === 'number' && item.rating >= 1 && item.rating <= 5
+                ? item.rating
+                : 5),
+            0
+          ) /
+            realCount) *
+            10
+        ) / 10
+      : 0;
   const featured =
     visibleTestimonials.find((x) => x.featured) || visibleTestimonials[0];
   const secondary = visibleTestimonials
@@ -72,24 +88,42 @@ export const TestimonialsSection: React.FC<TestimonialsProps> = ({
             <p className="text-xs sm:text-sm text-[#1A1A1A]/65 mt-2">{t.testimonialsSub}</p>
           </div>
 
-          {/* 4.9 Rating Summary Top-Right */}
-          <div className="inline-flex items-center gap-3 bg-[#F8F6F0] border border-[#E2DFD5] rounded-2xl px-4 py-3 self-start sm:self-auto shrink-0">
-            <span className="font-editorial text-3xl sm:text-4xl font-normal text-[#1A1A1A] tabular-nums leading-none">
-              {lang === 'en' ? '4.9' : '৪.৯'}
-            </span>
-            <div>
-              <div className="flex items-center gap-0.5 text-[#C8A165]">
-                {Array.from({ length: 5 }).map((_, idx) => (
-                  <Star key={idx} className="w-3.5 h-3.5 fill-current" />
-                ))}
-              </div>
-              <p className="text-[11px] text-[#1A1A1A]/65 mt-1 tabular-nums">
+          {/* Live Verified Rating Summary Top-Right */}
+          {realCount > 0 ? (
+            <div className="inline-flex items-center gap-3 bg-[#F8F6F0] border border-[#E2DFD5] rounded-2xl px-4 py-3 self-start sm:self-auto shrink-0">
+              <span className="font-editorial text-3xl sm:text-4xl font-normal text-[#1A1A1A] tabular-nums leading-none">
                 {lang === 'en'
-                  ? `${visibleTestimonials.length > 0 ? '2,400+' : '0'} verified buyers`
-                  : `${toBnDigits('2,400+')} যাচাইকৃত গ্রাহক`}
-              </p>
+                  ? realAverageRating.toFixed(1)
+                  : toBnDigits(realAverageRating.toFixed(1))}
+              </span>
+              <div>
+                <div className="flex items-center gap-0.5 text-[#C8A165]">
+                  {Array.from({ length: 5 }).map((_, idx) => (
+                    <Star
+                      key={idx}
+                      className={`w-3.5 h-3.5 ${
+                        idx + 1 <= Math.round(realAverageRating)
+                          ? 'fill-current'
+                          : 'text-[#1A1A1A]/20'
+                      }`}
+                    />
+                  ))}
+                </div>
+                <p className="text-[11px] text-[#1A1A1A]/65 mt-1 tabular-nums">
+                  {lang === 'en'
+                    ? `${realCount} verified ${realCount === 1 ? 'review' : 'reviews'}`
+                    : `${toBnDigits(realCount)}টি যাচাইকৃত রিভিউ`}
+                </p>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="inline-flex items-center gap-2 bg-[#F8F6F0] border border-[#E2DFD5] rounded-2xl px-4 py-3 self-start sm:self-auto shrink-0">
+              <Star className="w-4 h-4 text-[#1A1A1A]/25" />
+              <span className="text-xs text-[#1A1A1A]/65">
+                {lang === 'en' ? 'No reviews yet' : 'এখনো কোনো রিভিউ নেই'}
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">

@@ -272,7 +272,21 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     : product.category;
 
   const activeSlide = gallerySlides[activeSlideIdx] || gallerySlides[0];
-  const weeklySoldCount = Math.max(9, Math.round((product.reviewCount || 18) * 0.42) + 5);
+  const realReviewCount =
+    productReviews.length > 0 ? productReviews.length : product.reviewCount || 0;
+  const realRating =
+    productReviews.length > 0
+      ? Math.round(
+          (productReviews.reduce(
+            (sum, r) =>
+              sum + (typeof r.rating === 'number' && r.rating >= 1 && r.rating <= 5 ? r.rating : 5),
+            0
+          ) /
+            productReviews.length) *
+            10
+        ) / 10
+      : product.rating || 0;
+  const realSoldCount = typeof product.soldCount === 'number' && product.soldCount > 0 ? product.soldCount : 0;
 
   const handleSelectSize = (idx: number) => {
     setSizeIdx(idx);
@@ -576,43 +590,74 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               )}
 
               <div className="flex flex-wrap items-center gap-3 mt-2.5 text-xs text-neutral-600">
-                <div className="inline-flex items-center gap-1.5">
-                  <div className="flex items-center gap-0.5 text-[#D97706]">
-                    {[1, 2, 3, 4, 5].map((s) => (
-                      <Star
-                        key={s}
-                        className={`w-3.5 h-3.5 ${
-                          s <= Math.round(product.rating)
-                            ? 'fill-[#D97706] text-[#D97706]'
-                            : 'text-neutral-300'
-                        }`}
-                      />
-                    ))}
-                  </div>
-                  <span className="font-semibold text-[#1A1A1A] tabular-nums">
-                    {lang === 'en' ? product.rating.toFixed(1) : toBnDigits(product.rating.toFixed(1))}
-                  </span>
-                  <span className="text-neutral-500 tabular-nums">
-                    (
-                    {lang === 'en'
-                      ? `${product.reviewCount} Reviews`
-                      : `${toBnDigits(product.reviewCount)}টি রিভিউ`}
-                    )
-                  </span>
-                </div>
+                {realReviewCount > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      document
+                        .getElementById('product-reviews')
+                        ?.scrollIntoView({ behavior: 'smooth' });
+                    }}
+                    className="inline-flex items-center gap-1.5 hover:opacity-80 cursor-pointer"
+                  >
+                    <div className="flex items-center gap-0.5 text-[#D97706]">
+                      {[1, 2, 3, 4, 5].map((s) => (
+                        <Star
+                          key={s}
+                          className={`w-3.5 h-3.5 ${
+                            s <= Math.round(realRating)
+                              ? 'fill-[#D97706] text-[#D97706]'
+                              : 'text-neutral-300'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <span className="font-semibold text-[#1A1A1A] tabular-nums">
+                      {lang === 'en' ? realRating.toFixed(1) : toBnDigits(realRating.toFixed(1))}
+                    </span>
+                    <span className="text-neutral-500 tabular-nums">
+                      (
+                      {lang === 'en'
+                        ? `${realReviewCount} ${realReviewCount === 1 ? 'Review' : 'Reviews'}`
+                        : `${toBnDigits(realReviewCount)}টি রিভিউ`}
+                      )
+                    </span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      document
+                        .getElementById('product-reviews')
+                        ?.scrollIntoView({ behavior: 'smooth' });
+                    }}
+                    className="inline-flex items-center gap-1.5 text-neutral-500 hover:text-[#1A1A1A] transition-colors cursor-pointer"
+                  >
+                    <Star className="w-3.5 h-3.5 text-neutral-300" />
+                    <span>
+                      {lang === 'en'
+                        ? 'No reviews yet — Be the first to review'
+                        : 'এখনো কোনো রিভিউ নেই — প্রথম রিভিউ দিন'}
+                    </span>
+                  </button>
+                )}
 
-                <span className="text-neutral-300" aria-hidden="true">
-                  |
-                </span>
+                {realSoldCount > 0 && (
+                  <>
+                    <span className="text-neutral-300" aria-hidden="true">
+                      |
+                    </span>
 
-                <span className="inline-flex items-center gap-1 font-medium text-[#1A1A1A] tabular-nums">
-                  <Flame className="w-3.5 h-3.5 text-[#E85D3F]" />
-                  <span>
-                    {lang === 'en'
-                      ? `${weeklySoldCount} Sold this week`
-                      : `এই সপ্তাহে ${toBnDigits(weeklySoldCount)}টি বিক্রি হয়েছে`}
-                  </span>
-                </span>
+                    <span className="inline-flex items-center gap-1 font-medium text-[#1A1A1A] tabular-nums">
+                      <Flame className="w-3.5 h-3.5 text-[#E85D3F]" />
+                      <span>
+                        {lang === 'en'
+                          ? `${realSoldCount} Sold`
+                          : `${toBnDigits(realSoldCount)}টি বিক্রি হয়েছে`}
+                      </span>
+                    </span>
+                  </>
+                )}
               </div>
             </div>
 
@@ -968,7 +1013,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
       )}
 
       {/* Verified Customer Reviews & Write a Review Section */}
-      <section className="bg-white border-t border-neutral-200 py-14 px-4 sm:px-8">
+      <section id="product-reviews" className="bg-white border-t border-neutral-200 py-14 px-4 sm:px-8">
         <div className="max-w-[1400px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
           {/* Left: Verified Reviews List */}
           <div className="lg:col-span-7 space-y-5">
@@ -981,20 +1026,36 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                   {lang === 'en' ? 'Customer Impressions' : 'গ্রাহকদের অভিজ্ঞতা'}
                 </h2>
               </div>
-              <div className="flex items-center gap-2 text-sm">
-                <div className="flex items-center gap-0.5 text-[#D97706]">
-                  {[1, 2, 3, 4, 5].map((s) => (
-                    <Star key={s} className="w-4 h-4 fill-[#D97706] text-[#D97706]" />
-                  ))}
+              {realReviewCount > 0 ? (
+                <div className="flex items-center gap-2 text-sm">
+                  <div className="flex items-center gap-0.5 text-[#D97706]">
+                    {[1, 2, 3, 4, 5].map((s) => (
+                      <Star
+                        key={s}
+                        className={`w-4 h-4 ${
+                          s <= Math.round(realRating)
+                            ? 'fill-[#D97706] text-[#D97706]'
+                            : 'text-neutral-300'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <span className="font-semibold text-[#1A1A1A] tabular-nums">
+                    {lang === 'en' ? realRating.toFixed(1) : toBnDigits(realRating.toFixed(1))}
+                  </span>
+                  <span className="text-xs text-neutral-500 tabular-nums">
+                    (
+                    {lang === 'en'
+                      ? `${realReviewCount} ${realReviewCount === 1 ? 'review' : 'reviews'}`
+                      : `${toBnDigits(realReviewCount)}টি রিভিউ`}
+                    )
+                  </span>
                 </div>
-                <span className="font-semibold text-[#1A1A1A] tabular-nums">
-                  {product.rating.toFixed(1)}
+              ) : (
+                <span className="text-xs text-neutral-500">
+                  {lang === 'en' ? 'No reviews yet' : 'এখনো কোনো রিভিউ নেই'}
                 </span>
-                <span className="text-xs text-neutral-500 tabular-nums">
-                  ({productReviews.length > 0 ? productReviews.length : product.reviewCount}{' '}
-                  {lang === 'en' ? 'reviews' : 'টি রিভিউ'})
-                </span>
-              </div>
+              )}
             </div>
 
             {productReviews.length === 0 ? (

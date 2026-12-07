@@ -74,6 +74,7 @@ export interface Product {
   isFreeDelivery?: boolean;
   rating: number;
   reviewCount: number;
+  soldCount?: number;
   isNewArrival?: boolean;
   isBestseller?: boolean;
   isFeatured?: boolean;

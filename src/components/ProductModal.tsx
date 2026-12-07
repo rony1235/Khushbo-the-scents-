@@ -109,11 +109,15 @@ export const ProductModal: React.FC<ProductModalProps> = ({
               <span className="uppercase tracking-[0.14em] font-semibold text-[#C8A165]">
                 {product.category}
               </span>
-              <span>·</span>
-              <span className="inline-flex items-center gap-1 tabular-nums">
-                <Star className="w-3.5 h-3.5 fill-[#C8A165] text-[#C8A165]" />
-                {product.rating.toFixed(1)} ({product.reviewCount})
-              </span>
+              {product.reviewCount > 0 && product.rating > 0 && (
+                <>
+                  <span>·</span>
+                  <span className="inline-flex items-center gap-1 tabular-nums">
+                    <Star className="w-3.5 h-3.5 fill-[#C8A165] text-[#C8A165]" />
+                    {product.rating.toFixed(1)} ({product.reviewCount})
+                  </span>
+                </>
+              )}
               <span>·</span>
               <span
                 className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${

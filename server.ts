@@ -915,10 +915,56 @@ function sanitizePolicyPagesInput(
   };
 }
 
-// Strictly strip exact stock counts and sold counts from public responses
-function sanitizeProductForPublic(product: Product): Product {
+interface ProductLiveStats {
+  rating: number;
+  reviewCount: number;
+  soldCount: number;
+}
+
+function computeProductLiveStats(store: StoreData): Map<string, ProductLiveStats> {
+  const reviewAgg = new Map<string, { sum: number; count: number }>();
+  for (const rev of store.testimonials) {
+    if (rev.status === 'pending' || rev.status === 'rejected') continue;
+    if (!rev.productId) continue;
+    const score =
+      typeof rev.rating === 'number' && rev.rating >= 1 && rev.rating <= 5 ? rev.rating : 5;
+    const prev = reviewAgg.get(rev.productId) || { sum: 0, count: 0 };
+    prev.sum += score;
+    prev.count += 1;
+    reviewAgg.set(rev.productId, prev);
+  }
+
+  const soldAgg = new Map<string, number>();
+  for (const order of store.orders) {
+    if (order.status === 'Cancelled') continue;
+    for (const item of order.items) {
+      if (!item.productId) continue;
+      const qty = typeof item.quantity === 'number' && item.quantity > 0 ? item.quantity : 0;
+      if (qty > 0) {
+        soldAgg.set(item.productId, (soldAgg.get(item.productId) || 0) + qty);
+      }
+    }
+  }
+
+  const result = new Map<string, ProductLiveStats>();
+  for (const p of store.products) {
+    const rev = reviewAgg.get(p.id);
+    const reviewCount = rev ? rev.count : 0;
+    const rating = rev && rev.count > 0 ? Math.round((rev.sum / rev.count) * 10) / 10 : 0;
+    const soldCount = soldAgg.get(p.id) || 0;
+    result.set(p.id, { rating, reviewCount, soldCount });
+  }
+  return result;
+}
+
+// Strictly strip exact stock counts and internal variant metrics from public responses,
+// and attach live database-derived rating, reviewCount, and soldCount
+function sanitizeProductForPublic(product: Product, liveStats?: ProductLiveStats): Product {
   return {
     ...product,
+    rating: liveStats ? liveStats.rating : 0,
+    reviewCount: liveStats ? liveStats.reviewCount : 0,
+    soldCount: liveStats ? liveStats.soldCount : 0,
     images:
       Array.isArray(product.images) && product.images.length > 0
         ? product.images
@@ -1207,10 +1253,8 @@ function sanitizeProductInput(raw: unknown, existing?: Product): Product | null 
     discountValue,
     discountPercent: discountType === 'percent' && discountValue > 0 ? discountValue : undefined,
     isFreeDelivery: Boolean(r.isFreeDelivery),
-    rating: Number.isFinite(Number(r.rating)) ? Math.min(5, Math.max(1, Number(r.rating))) : 4.8,
-    reviewCount: Number.isFinite(Number(r.reviewCount))
-      ? Math.max(0, Math.floor(Number(r.reviewCount)))
-      : 120,
+    rating: 0,
+    reviewCount: 0,
     isNewArrival: Boolean(r.isNewArrival),
     isBestseller: Boolean(r.isBestseller),
     isFeatured: Boolean(r.isFeatured),
@@ -1247,7 +1291,10 @@ async function createServer() {
     const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
     const category = typeof req.query.category === 'string' ? req.query.category.trim().toLowerCase() : 'all';
 
-    const sanitizedAll = store.products.map(sanitizeProductForPublic);
+    const liveStatsMap = computeProductLiveStats(store);
+    const sanitizedAll = store.products.map((p) =>
+      sanitizeProductForPublic(p, liveStatsMap.get(p.id))
+    );
     let items = sanitizedAll;
     if (category && category !== 'all') {
       items = items.filter((p) => p.category === category);
@@ -1374,7 +1421,8 @@ async function createServer() {
       res.status(404).json({ error: 'Product not found' });
       return;
     }
-    res.json({ product: sanitizeProductForPublic(product) });
+    const liveStatsMap = computeProductLiveStats(store);
+    res.json({ product: sanitizeProductForPublic(product, liveStatsMap.get(product.id)) });
   });
 
   // Customer Auth & Profile routes
@@ -1524,6 +1572,25 @@ async function createServer() {
 
     saveStore(store);
     res.json({ user: toPublicUser(user) });
+  });
+
+  // Public Approved Reviews read endpoint (optionally filtered by productId)
+  app.get('/api/reviews', (req, res) => {
+    const store = ensureStore();
+    const productId = typeof req.query.productId === 'string' ? req.query.productId.trim() : '';
+    const approved = store.testimonials.filter(
+      (t) =>
+        t.status !== 'pending' &&
+        t.status !== 'rejected' &&
+        (!productId || t.productId === productId)
+    );
+    const reviewCount = approved.length;
+    const sum = approved.reduce(
+      (acc, r) => acc + (typeof r.rating === 'number' && r.rating >= 1 && r.rating <= 5 ? r.rating : 5),
+      0
+    );
+    const averageRating = reviewCount > 0 ? Math.round((sum / reviewCount) * 10) / 10 : 0;
+    res.json({ reviews: approved, reviewCount, averageRating });
   });
 
   // Customer-submitted Product Review (requires authenticated customer + verified purchase)

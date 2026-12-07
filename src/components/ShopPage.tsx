@@ -237,7 +237,8 @@ export const ShopPage: React.FC<ShopPageProps> = ({
       copy.sort(
         (a, b) =>
           Number(Boolean(b.isBestseller)) - Number(Boolean(a.isBestseller)) ||
-          b.reviewCount - a.reviewCount
+          (b.soldCount || 0) - (a.soldCount || 0) ||
+          (b.reviewCount || 0) - (a.reviewCount || 0)
       );
     }
 

@@ -277,19 +277,21 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           </div>
         </div>
 
-        {/* Gold Uppercase Category Label & Star Rating */}
+        {/* Gold Uppercase Category Label & Real Star Rating (hidden if 0 reviews) */}
         <div className="flex items-center justify-between gap-2 mb-1">
           <span className="text-[10.5px] font-semibold tracking-[0.14em] uppercase text-[#C8A165] truncate">
             {categoryLabel}
           </span>
-          <span
-            className={`inline-flex items-center gap-1 text-[11px] tabular-nums shrink-0 ${
-              isDark ? 'text-white/75' : 'text-[#1A1A1A]/65'
-            }`}
-          >
-            <Star className="w-3 h-3 fill-[#C8A165] text-[#C8A165]" />
-            <span>{product.rating.toFixed(1)}</span>
-          </span>
+          {product.reviewCount > 0 && product.rating > 0 && (
+            <span
+              className={`inline-flex items-center gap-1 text-[11px] tabular-nums shrink-0 ${
+                isDark ? 'text-white/75' : 'text-[#1A1A1A]/65'
+              }`}
+            >
+              <Star className="w-3 h-3 fill-[#C8A165] text-[#C8A165]" />
+              <span>{product.rating.toFixed(1)}</span>
+            </span>
+          )}
         </div>
 
         {/* Product Title */}
