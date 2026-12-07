@@ -2,7 +2,7 @@ export type Language = 'en' | 'bn';
 
 export type ProductCategory = string;
 
-export type ScentFamily = 'oud-woody' | 'amber-spice' | 'floral-fresh' | 'signature-set';
+export type ScentFamily = string;
 
 export type DiscountType = 'none' | 'percent' | 'flat';
 
@@ -35,6 +35,7 @@ export interface ProductSizeOption {
   vesselSubtitle: string;
   vesselSubtitleBn: string;
   image?: string;
+  images?: string[];
   // Admin-only inventory metrics (stripped from public API responses)
   stock?: number;
   sold?: number;
@@ -63,6 +64,7 @@ export interface Product {
   projection: string;
   projectionBn: string;
   image: string;
+  images?: string[];
   customArt?: 'mind' | 'white-oudh';
   badge?: string;
   badgeBn?: string;
@@ -153,6 +155,12 @@ export interface CategoryCard {
   image: string;
 }
 
+export interface ScentFamilyItem {
+  id: ScentFamily;
+  name: string;
+  nameBn: string;
+}
+
 export interface CampaignConfig {
   id: string;
   slug: string;
@@ -167,6 +175,87 @@ export interface CampaignConfig {
   productIds: string[];
 }
 
+export interface PolicyClause {
+  id: string;
+  title: string;
+  titleBn: string;
+  body: string;
+  bodyBn: string;
+}
+
+export interface PolicyHighlightCard {
+  title: string;
+  titleBn: string;
+  description: string;
+  descriptionBn: string;
+}
+
+export interface PolicyFaqItem {
+  id: string;
+  question: string;
+  questionBn: string;
+  answer: string;
+  answerBn: string;
+}
+
+export interface PolicyPagesConfig {
+  refundPolicy: {
+    eyebrow: string;
+    eyebrowBn: string;
+    title: string;
+    titleBn: string;
+    subtitle: string;
+    subtitleBn: string;
+    leftCard: PolicyHighlightCard;
+    rightCard: PolicyHighlightCard;
+    clauses: PolicyClause[];
+    ctaTitle: string;
+    ctaTitleBn: string;
+    ctaSubtitle: string;
+    ctaSubtitleBn: string;
+  };
+  privacyPolicy: {
+    eyebrow: string;
+    eyebrowBn: string;
+    title: string;
+    titleBn: string;
+    subtitle: string;
+    subtitleBn: string;
+    cards: PolicyHighlightCard[];
+    clauses: PolicyClause[];
+  };
+  termsConditions: {
+    eyebrow: string;
+    eyebrowBn: string;
+    title: string;
+    titleBn: string;
+    subtitle: string;
+    subtitleBn: string;
+    cards: PolicyHighlightCard[];
+    clauses: PolicyClause[];
+  };
+  helpContact: {
+    eyebrow: string;
+    eyebrowBn: string;
+    title: string;
+    titleBn: string;
+    subtitle: string;
+    subtitleBn: string;
+    studioKicker: string;
+    studioKickerBn: string;
+    studioHeading: string;
+    studioHeadingBn: string;
+    studioIntro: string;
+    studioIntroBn: string;
+    address: string;
+    email: string;
+    phone: string;
+    businessHours: string;
+    businessHoursBn: string;
+    faqs: PolicyFaqItem[];
+  };
+}
+
 export interface SiteSettings {
   whatsappNumber: string;
   insideDhakaDeliveryFee: number;
@@ -178,6 +267,10 @@ export interface SiteSettings {
   phoneDisplay: string;
   slogan: string;
   sloganBn: string;
+  facebookUrl?: string;
+  instagramUrl?: string;
+  tiktokUrl?: string;
+  policyPages?: PolicyPagesConfig;
   metaPixelId?: string;
   metaCapiAccessToken?: string;
   metaTestEventCode?: string;

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check, Plus, Trash2, X } from 'lucide-react';
 import type {
   CategoryCard,
@@ -7,9 +7,10 @@ import type {
   ProductCategory,
   ProductSizeOption,
   ScentFamily,
+  ScentFamilyItem,
 } from '../../types/khushboo.ts';
-import { DEFAULT_CATEGORIES } from '../../data/catalog.ts';
-import { AdminImageField } from './AdminImageField.tsx';
+import { DEFAULT_CATEGORIES, DEFAULT_SCENT_FAMILIES } from '../../data/catalog.ts';
+import { AdminMultiImageField } from './AdminMultiImageField.tsx';
 import { getVariantPricing } from '../../utils/pricing.ts';
 import { createVariantFromLabel, PRESET_BOTTLE_SIZES } from '../../utils/variants.ts';
 
@@ -17,6 +18,7 @@ interface AdminProductEditorModalProps {
   product: Product | null;
   isNew: boolean;
   categories?: CategoryCard[];
+  scentFamilies?: ScentFamilyItem[];
   adminToken: string;
   onClose: () => void;
   onSaved: () => void;
@@ -42,7 +44,7 @@ function createBlankProduct(): Product {
     inspiredBy: '',
     inspiredByBn: '',
     category: 'attar',
-    scentFamily: 'oud-woody',
+    scentFamily: 'woody-oud',
     notes: '',
     notesBn: '',
     description: '',
@@ -55,6 +57,7 @@ function createBlankProduct(): Product {
     projection: 'Royal Trail',
     projectionBn: 'রয়্যাল প্রজেকশন',
     image: '/images/ar-rizq.jpg',
+    images: ['/images/ar-rizq.jpg'],
     discountType: 'none',
     discountValue: 0,
     isFreeDelivery: false,
@@ -99,23 +102,69 @@ function createBlankProduct(): Product {
   };
 }
 
+const LEGACY_SCENT_MAP: Record<string, string> = {
+  'oud-woody': 'woody-oud',
+  'floral-fresh': 'fresh-aquatic',
+  'amber-spice': 'spicy-oriental',
+};
+
 export const AdminProductEditorModal: React.FC<AdminProductEditorModalProps> = ({
   product,
   isNew,
   categories = DEFAULT_CATEGORIES,
+  scentFamilies: initScentFamilies = DEFAULT_SCENT_FAMILIES,
   adminToken,
   onClose,
   onSaved,
 }) => {
-  const [form, setForm] = useState<Product>(() =>
-    product ? JSON.parse(JSON.stringify(product)) : createBlankProduct()
-  );
+  const [scentFamilies, setScentFamilies] = useState<ScentFamilyItem[]>(initScentFamilies);
+  const [form, setForm] = useState<Product>(() => {
+    if (!product) {
+      const blank = createBlankProduct();
+      if (initScentFamilies.length > 0 && !initScentFamilies.some((sf) => sf.id === blank.scentFamily)) {
+        blank.scentFamily = initScentFamilies[0].id;
+      }
+      return blank;
+    }
+    const cloned = JSON.parse(JSON.stringify(product)) as Product;
+    if (!Array.isArray(cloned.images) || cloned.images.length === 0) {
+      cloned.images = cloned.image ? [cloned.image] : [];
+    }
+    cloned.sizes = (cloned.sizes || []).map((sz) => ({
+      ...sz,
+      images:
+        Array.isArray(sz.images) && sz.images.length > 0
+          ? sz.images
+          : sz.image
+          ? [sz.image]
+          : undefined,
+    }));
+    if (
+      LEGACY_SCENT_MAP[cloned.scentFamily] &&
+      !initScentFamilies.some((sf) => sf.id === cloned.scentFamily) &&
+      initScentFamilies.some((sf) => sf.id === LEGACY_SCENT_MAP[cloned.scentFamily])
+    ) {
+      cloned.scentFamily = LEGACY_SCENT_MAP[cloned.scentFamily];
+    }
+    return cloned;
+  });
   const [topNotesStr, setTopNotesStr] = useState((form.topNotes || []).join(', '));
   const [heartNotesStr, setHeartNotesStr] = useState((form.heartNotes || []).join(', '));
   const [baseNotesStr, setBaseNotesStr] = useState((form.baseNotes || []).join(', '));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [customSizeLabel, setCustomSizeLabel] = useState('');
+
+  useEffect(() => {
+    fetch('/api/scent-families')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.scentFamilies) && data.scentFamilies.length > 0) {
+          setScentFamilies(data.scentFamilies);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const updateSize = (idx: number, patch: Partial<ProductSizeOption>) => {
     setForm((prev) => {
@@ -204,18 +253,36 @@ export const AdminProductEditorModal: React.FC<AdminProductEditorModalProps> = (
       effectiveDiscountType === 'none' ? 0 : Math.max(0, Number(form.discountValue) || 0);
     const isDiscountActive = effectiveDiscountType !== 'none' && effectiveDiscountValue > 0;
 
+    const baseGallery = (form.images && form.images.length > 0
+      ? form.images
+      : form.image
+      ? [form.image]
+      : []
+    )
+      .map((u) => u.trim())
+      .filter(Boolean);
+
     const payload: Product = {
       ...form,
+      image: baseGallery[0] || form.image || '/images/ar-rizq.jpg',
+      images: baseGallery,
       discountType: isDiscountActive ? effectiveDiscountType : 'none',
       discountValue: isDiscountActive ? effectiveDiscountValue : 0,
       discountPercent:
         isDiscountActive && effectiveDiscountType === 'percent'
           ? effectiveDiscountValue
           : undefined,
-      sizes: form.sizes.map((s) => ({
-        ...s,
-        originalPrice: isDiscountActive ? s.originalPrice : undefined,
-      })),
+      sizes: form.sizes.map((s) => {
+        const sizeGallery = (s.images && s.images.length > 0 ? s.images : s.image ? [s.image] : [])
+          .map((u) => u.trim())
+          .filter(Boolean);
+        return {
+          ...s,
+          image: sizeGallery[0] || undefined,
+          images: sizeGallery.length > 0 ? sizeGallery : undefined,
+          originalPrice: isDiscountActive ? s.originalPrice : undefined,
+        };
+      }),
       topNotes: topNotesStr
         .split(',')
         .map((s) => s.trim())
@@ -360,10 +427,15 @@ export const AdminProductEditorModal: React.FC<AdminProductEditorModalProps> = (
                 onChange={(e) => setForm({ ...form, scentFamily: e.target.value as ScentFamily })}
                 className="w-full h-9 px-3 rounded-lg bg-[#0B0E11] border border-white/10 text-xs text-white focus:outline-none focus:border-[#C8A464]"
               >
-                <option value="oud-woody">Oud & Woody</option>
-                <option value="amber-spice">Amber & Spice</option>
-                <option value="floral-fresh">Floral & Fresh</option>
-                <option value="signature-set">Signature Set</option>
+                {scentFamilies.map((sf) => (
+                  <option key={sf.id} value={sf.id}>
+                    {sf.name}
+                  </option>
+                ))}
+                {form.scentFamily &&
+                  !scentFamilies.some((sf) => sf.id === form.scentFamily) && (
+                    <option value={form.scentFamily}>{form.scentFamily}</option>
+                  )}
               </select>
             </div>
           </div>
@@ -454,12 +526,26 @@ export const AdminProductEditorModal: React.FC<AdminProductEditorModalProps> = (
             </div>
           </div>
 
-          {/* Main Image & Flags + Discount + Free Delivery */}
+          {/* Base Product Gallery Images & Flags + Discount + Free Delivery */}
           <div className="p-4 rounded-xl bg-[#0B0E11] border border-white/10 space-y-4">
-            <AdminImageField
-              label="Primary Product Image"
-              value={form.image}
-              onChange={(url) => setForm({ ...form, image: url, customArt: undefined })}
+            <AdminMultiImageField
+              label="Base Product Gallery Images"
+              helperText="Upload multiple product angles, box + bottle, or scent visual photos. The 1st image is the primary storefront thumbnail."
+              images={
+                form.images && form.images.length > 0
+                  ? form.images
+                  : form.image
+                  ? [form.image]
+                  : []
+              }
+              onChange={(nextImages) =>
+                setForm((prev) => ({
+                  ...prev,
+                  images: nextImages,
+                  image: nextImages[0] || '',
+                  customArt: nextImages.length > 0 ? undefined : prev.customArt,
+                }))
+              }
               adminToken={adminToken}
             />
 
@@ -722,17 +808,27 @@ export const AdminProductEditorModal: React.FC<AdminProductEditorModalProps> = (
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
-                      <div className="sm:col-span-8">
-                        <AdminImageField
-                          label="Optional Variant-Specific Bottle Image"
-                          value={size.image || ''}
-                          onChange={(url) => updateSize(idx, { image: url || undefined })}
-                          adminToken={adminToken}
-                          compact
-                        />
-                      </div>
-                      <div className="sm:col-span-4 text-right text-[11px] text-slate-400 tabular-nums">
+                    <div className="pt-2 border-t border-white/10 space-y-2">
+                      <AdminMultiImageField
+                        label="Optional Variant-Specific Bottle Gallery"
+                        helperText="Shown when customer selects this bottle size (optional; falls back to base product gallery)."
+                        images={
+                          size.images && size.images.length > 0
+                            ? size.images
+                            : size.image
+                            ? [size.image]
+                            : []
+                        }
+                        onChange={(nextImages) =>
+                          updateSize(idx, {
+                            images: nextImages.length > 0 ? nextImages : undefined,
+                            image: nextImages[0] || undefined,
+                          })
+                        }
+                        adminToken={adminToken}
+                        compact
+                      />
+                      <div className="text-right text-[11px] text-slate-400 tabular-nums">
                         Storefront price:{' '}
                         <strong className="text-[#C8A464]">৳{previewPricing.finalPrice}</strong>
                         {previewPricing.compareAtPrice && (

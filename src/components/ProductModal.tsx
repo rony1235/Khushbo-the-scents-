@@ -70,9 +70,9 @@ export const ProductModal: React.FC<ProductModalProps> = ({
         </button>
 
         {/* Left Image Studio Frame */}
-        <div className="md:col-span-5 bg-[#121417] relative min-h-[280px] flex items-center justify-center overflow-hidden">
+        <div className="md:col-span-5 bg-[#F7F6F2] relative min-h-[280px] flex items-center justify-center overflow-hidden">
           {pricing.hasDiscount && (
-            <span className="absolute top-3.5 left-3.5 z-20 px-2.5 py-1 rounded bg-[#8E2424] text-white text-[11px] font-bold uppercase tracking-wider">
+            <span className="absolute top-3.5 left-3.5 z-20 px-2.5 py-1 rounded bg-[#1A1A1A] text-[#FAF9F6] text-[11px] font-semibold uppercase tracking-wider">
               {lang === 'en' ? pricing.discountBadgeEn : pricing.discountBadgeBn}
             </span>
           )}
@@ -88,36 +88,36 @@ export const ProductModal: React.FC<ProductModalProps> = ({
             />
           )}
           <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2">
-            <span className="px-3 py-1 rounded-full bg-black/65 backdrop-blur-sm text-[11px] font-medium text-[#EAD8C8] border border-white/15">
+            <span className="px-3 py-1 rounded-full bg-black/65 backdrop-blur-sm text-[11px] font-medium text-[#FAF9F6] border border-white/15">
               {lang === 'en' ? selectedSize.vesselSubtitle : selectedSize.vesselSubtitleBn}
             </span>
             <button
               type="button"
               onClick={() => onToggleWishlist(product.id)}
               aria-label="Wishlist"
-              className="w-9 h-9 rounded-full bg-white text-[#121212] flex items-center justify-center cursor-pointer"
+              className="w-9 h-9 rounded-full bg-white text-[#1A1A1A] flex items-center justify-center cursor-pointer shadow-xs"
             >
-              <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-[#E05252] text-[#E05252]' : ''}`} />
+              <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-[#C8A165] text-[#C8A165]' : ''}`} />
             </button>
           </div>
         </div>
 
         {/* Right Details */}
-        <div className="md:col-span-7 p-6 sm:p-8 flex flex-col justify-between">
+        <div className="md:col-span-7 p-6 sm:p-8 flex flex-col justify-between bg-white">
           <div>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-[#121212]/60 mb-1.5">
-              <span className="uppercase tracking-[0.14em] font-semibold text-[#0D2B22]">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[#1A1A1A]/60 mb-1.5">
+              <span className="uppercase tracking-[0.14em] font-semibold text-[#C8A165]">
                 {product.category}
               </span>
               <span>·</span>
               <span className="inline-flex items-center gap-1 tabular-nums">
-                <Star className="w-3.5 h-3.5 fill-[#D49B35] text-[#D49B35]" />
+                <Star className="w-3.5 h-3.5 fill-[#C8A165] text-[#C8A165]" />
                 {product.rating.toFixed(1)} ({product.reviewCount})
               </span>
               <span>·</span>
               <span
                 className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                  isInStock ? 'bg-[#0D2B22]/10 text-[#0D2B22]' : 'bg-[#8E2424]/10 text-[#8E2424]'
+                  isInStock ? 'bg-[#7A8B6E]/15 text-[#5E6E52]' : 'bg-[#8E2424]/10 text-[#8E2424]'
                 }`}
               >
                 {isInStock
@@ -129,47 +129,47 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                   : 'স্টক শেষ'}
               </span>
               {product.isFreeDelivery && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#EAD8C8] text-[#121212] text-[11px] font-semibold">
-                  <Truck className="w-3 h-3" />
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F7F1E8] text-[#1A1A1A] text-[11px] font-semibold">
+                  <Truck className="w-3 h-3 text-[#C8A165]" />
                   <span>{lang === 'en' ? 'Free Delivery' : 'ফ্রি ডেলিভারি'}</span>
                 </span>
               )}
             </div>
 
-            <h2 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#121212]">
+            <h2 className="font-editorial text-3xl sm:text-4xl font-normal tracking-[-0.03em] text-[#1A1A1A]">
               {lang === 'en' ? product.name : product.nameBn}
             </h2>
             {product.inspiredBy && (
-              <p className="text-xs text-[#121212]/60 mt-0.5">
+              <p className="text-xs text-[#1A1A1A]/60 mt-0.5">
                 {lang === 'en' ? `Inspired by ${product.inspiredBy}` : `${product.inspiredByBn} অনুপ্রাণিত`}
               </p>
             )}
 
-            <p className="text-sm text-[#121212]/80 leading-relaxed mt-4">
+            <p className="text-sm text-[#1A1A1A]/80 leading-relaxed mt-4">
               {lang === 'en' ? product.description : product.descriptionBn}
             </p>
 
             {/* Fragrance Pyramid */}
-            <div className="mt-5 p-4 rounded-2xl bg-[#F5EFE6]/85 space-y-2 text-xs">
+            <div className="mt-5 p-4 rounded-2xl bg-[#FAF9F6] border border-[#EAE6DF] space-y-2 text-xs">
               <div>
-                <span className="font-semibold text-[#121212]">
+                <span className="font-semibold text-[#1A1A1A]">
                   {lang === 'en' ? 'Top Notes:' : 'টপ নোটস:'}
                 </span>{' '}
-                <span className="text-[#121212]/75">{product.topNotes.join(' · ')}</span>
+                <span className="text-[#1A1A1A]/75">{product.topNotes.join(' · ')}</span>
               </div>
               <div>
-                <span className="font-semibold text-[#121212]">
+                <span className="font-semibold text-[#1A1A1A]">
                   {lang === 'en' ? 'Heart Notes:' : 'হার্ট নোটস:'}
                 </span>{' '}
-                <span className="text-[#121212]/75">{product.heartNotes.join(' · ')}</span>
+                <span className="text-[#1A1A1A]/75">{product.heartNotes.join(' · ')}</span>
               </div>
               <div>
-                <span className="font-semibold text-[#121212]">
+                <span className="font-semibold text-[#1A1A1A]">
                   {lang === 'en' ? 'Base Notes:' : 'বেস নোটস:'}
                 </span>{' '}
-                <span className="text-[#121212]/75">{product.baseNotes.join(' · ')}</span>
+                <span className="text-[#1A1A1A]/75">{product.baseNotes.join(' · ')}</span>
               </div>
-              <div className="pt-2 border-t border-[#121212]/10 flex flex-wrap gap-4 text-[11px] text-[#0D2B22] font-medium">
+              <div className="pt-2 border-t border-[#EAE6DF] flex flex-wrap gap-4 text-[11px] text-[#C8A165] font-medium">
                 <span className="inline-flex items-center gap-1">
                   <Clock className="w-3.5 h-3.5" />
                   {lang === 'en' ? product.longevity : product.longevityBn}
@@ -183,7 +183,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
             {/* Size Selector */}
             <div className="mt-5">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#121212]/60 mb-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#1A1A1A]/60 mb-2">
                 {lang === 'en' ? 'Select Bottle Size' : 'সাইজ নির্বাচন করুন'}
               </p>
               <div className="flex flex-wrap gap-2">
@@ -194,11 +194,11 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                       key={size.label}
                       type="button"
                       onClick={() => setSizeIdx(idx)}
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                      className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer border ${
                         idx === safeIdx
-                          ? 'bg-[#121212] text-white'
-                          : 'bg-[#F5EFE6] text-[#121212] hover:bg-[#EAD8C8]'
-                      } ${size.inStock === false ? 'opacity-55 line-through' : ''}`}
+                          ? 'bg-[#1A1A1A] text-white border-[#1A1A1A]'
+                          : 'bg-[#FAF9F6] text-[#1A1A1A] border-[#EAE6DF] hover:border-[#C8A165]'
+                      } ${size.inStock === false ? 'opacity-50 line-through' : ''}`}
                     >
                       {lang === 'en' ? size.label : size.labelBn} · {formatBDT(sizePrice, lang)}
                     </button>
@@ -209,20 +209,20 @@ export const ProductModal: React.FC<ProductModalProps> = ({
           </div>
 
           {/* Purchase Row */}
-          <div className="mt-6 pt-5 border-t border-[#121212]/10 flex flex-wrap items-center justify-between gap-4">
+          <div className="mt-6 pt-5 border-t border-[#EAE6DF] flex flex-wrap items-center justify-between gap-4">
             <div>
               <div className="flex items-baseline gap-2">
-                <span className="text-2xl font-bold text-[#121212] tabular-nums">
+                <span className="text-2xl font-semibold text-[#C8A165] tabular-nums">
                   {formatBDT(pricing.finalPrice * qty, lang)}
                 </span>
                 {pricing.compareAtPrice && (
-                  <span className="text-sm line-through text-[#121212]/40 tabular-nums">
+                  <span className="text-sm line-through text-[#1A1A1A]/40 tabular-nums">
                     {formatBDT(pricing.compareAtPrice * qty, lang)}
                   </span>
                 )}
               </div>
-              <span className="text-[11px] text-[#0D2B22] inline-flex items-center gap-1">
-                <Sparkles className="w-3 h-3" />
+              <span className="text-[11px] text-[#1A1A1A]/65 inline-flex items-center gap-1">
+                <Sparkles className="w-3 h-3 text-[#C8A165]" />
                 {product.isFreeDelivery
                   ? lang === 'en'
                     ? 'Free Delivery included with this fragrance'
@@ -234,7 +234,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
             </div>
 
             <div className="flex items-center gap-3">
-              <div className="inline-flex items-center rounded-full border border-[#121212]/15 bg-[#F5EFE6]/60 h-11 px-2">
+              <div className="inline-flex items-center rounded-full border border-[#D2D8DD] bg-[#FAF9F6] h-11 px-2">
                 <button
                   type="button"
                   onClick={() => setQty((q) => Math.max(1, q - 1))}
@@ -258,10 +258,10 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                 type="button"
                 disabled={!isInStock}
                 onClick={handleAdd}
-                className={`h-11 px-7 rounded-full text-xs font-semibold tracking-wide inline-flex items-center gap-2 transition-colors whitespace-nowrap ${
+                className={`h-11 px-7 rounded-full text-xs font-medium tracking-wide inline-flex items-center gap-2 transition-colors whitespace-nowrap ${
                   !isInStock
-                    ? 'bg-[#121212]/15 text-[#121212]/45 cursor-not-allowed'
-                    : 'bg-[#121212] hover:bg-[#0D2B22] text-white cursor-pointer'
+                    ? 'bg-neutral-200 text-neutral-500 cursor-not-allowed'
+                    : 'bg-[#1A1A1A] hover:bg-[#2B1B13] text-white cursor-pointer'
                 }`}
               >
                 {added && <Check className="w-4 h-4" />}

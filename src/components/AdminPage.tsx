@@ -38,6 +38,7 @@ import type {
   OrderStatus,
   Product,
   ProductCategory,
+  ScentFamilyItem,
   SiteSettings,
   Testimonial,
   TestimonialsConfig,
@@ -73,6 +74,7 @@ interface AdminDashboardPayload {
   testimonials: Testimonial[];
   testimonialsMeta: TestimonialsConfig;
   categories: CategoryCard[];
+  scentFamilies?: ScentFamilyItem[];
   campaign: CampaignConfig;
   campaigns?: CampaignConfig[];
   coupons?: Coupon[];
@@ -1445,6 +1447,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate, onStorefrontSy
                   testimonials={dashboard.testimonials}
                   testimonialsMeta={dashboard.testimonialsMeta}
                   categories={dashboard.categories}
+                  scentFamilies={dashboard.scentFamilies}
                   siteSettings={dashboard.siteSettings}
                   products={dashboard.products}
                   adminToken={adminToken}
@@ -1462,6 +1465,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate, onStorefrontSy
           product={editingModal.product}
           isNew={editingModal.isNew}
           categories={dashboard?.categories}
+          scentFamilies={dashboard?.scentFamilies}
           adminToken={adminToken}
           onClose={() => setEditingModal({ open: false, product: null, isNew: false })}
           onSaved={handleRefreshAll}

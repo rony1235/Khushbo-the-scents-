@@ -3,6 +3,7 @@ import {
   DEFAULT_CAMPAIGN,
   DEFAULT_CAMPAIGNS,
   DEFAULT_CATEGORIES,
+  DEFAULT_SCENT_FAMILIES,
   DEFAULT_SITE_SETTINGS,
   DEFAULT_TESTIMONIALS_META,
   HERO_SLIDES,
@@ -21,6 +22,7 @@ import type {
   PolicyPageSlug,
   Product,
   ProductCategory,
+  ScentFamilyItem,
   SiteSettings,
   Testimonial,
   TestimonialsConfig,
@@ -31,14 +33,15 @@ import { HeroSlider } from './components/HeroSlider.tsx';
 import { TopCategories } from './components/TopCategories.tsx';
 import {
   AllFragrancesSection,
-  AttarCollectionSection,
   BestsellersSection,
-  ComboOffersSection,
+  CategoryShowcaseSection,
+  CuratedLinesSection,
+  FlashSaleSection,
+  LoyaltyShowcaseSection,
   NewArrivalsSection,
-  PerfumeCollectionSection,
   UpcomingBannerSection,
 } from './components/CatalogSections.tsx';
-import { ProductModal } from './components/ProductModal.tsx';
+import { ProductDetailPage } from './components/ProductDetailPage.tsx';
 import {
   Footer,
   NewsletterSection,
@@ -48,7 +51,7 @@ import {
 import { CartDrawer } from './components/CartDrawer.tsx';
 import { WishlistDrawer } from './components/WishlistDrawer.tsx';
 import { AuthAndTrackModal } from './components/AuthAndTrackModal.tsx';
-import { CampaignPage } from './components/CampaignPage.tsx';
+import { ShopPage } from './components/ShopPage.tsx';
 import { AdminPage } from './components/AdminPage.tsx';
 import { CustomerProfilePage } from './components/CustomerProfilePage.tsx';
 import { PolicyAndContactPage } from './components/PolicyPages.tsx';
@@ -69,14 +72,17 @@ function getOrCreateClientKey(): string {
 }
 
 function normalizePath(raw: string): string {
-  const trimmed = raw.replace(/\/+$/, '') || '/';
+  const [rawPath, rawSearch = ''] = raw.split('?');
+  const trimmed = (rawPath || '/').replace(/\/+$/, '') || '/';
   if (trimmed === '/admin' || trimmed.startsWith('/admin/')) return '/admin';
+  if (trimmed === '/shop') return rawSearch ? `/shop?${rawSearch}` : '/shop';
   if (trimmed === '/campaign' || trimmed.startsWith('/campaign/')) return trimmed;
+  if (trimmed.startsWith('/product/') || trimmed.startsWith('/shop/product/')) return trimmed;
   if (trimmed === '/profile' || trimmed.startsWith('/profile/')) return '/profile';
   if (trimmed === '/refund-policy') return '/refund-policy';
   if (trimmed === '/privacy-policy') return '/privacy-policy';
   if (trimmed === '/terms-and-conditions') return '/terms-and-conditions';
-  if (trimmed === '/help-and-contact') return '/help-and-contact';
+  if (trimmed === '/help-and-contact' || trimmed === '/contact') return '/help-and-contact';
   return '/';
 }
 
@@ -89,7 +95,9 @@ const POLICY_SLUGS: ReadonlySet<string> = new Set<PolicyPageSlug>([
 
 export default function App() {
   const [currentPath, setCurrentPath] = useState<string>(() =>
-    typeof window !== 'undefined' ? normalizePath(window.location.pathname) : '/'
+    typeof window !== 'undefined'
+      ? normalizePath(`${window.location.pathname}${window.location.search}`)
+      : '/'
   );
   const [lang, setLang] = useState<Language>('en');
   const [products, setProducts] = useState<Product[]>(PRODUCTS);
@@ -99,6 +107,7 @@ export default function App() {
   const [testimonialsMeta, setTestimonialsMeta] =
     useState<TestimonialsConfig>(DEFAULT_TESTIMONIALS_META);
   const [categories, setCategories] = useState<CategoryCard[]>(DEFAULT_CATEGORIES);
+  const [scentFamilies, setScentFamilies] = useState<ScentFamilyItem[]>(DEFAULT_SCENT_FAMILIES);
   const [campaigns, setCampaigns] = useState<CampaignConfig[]>(DEFAULT_CAMPAIGNS);
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
 
@@ -117,8 +126,8 @@ export default function App() {
   const [userOrders, setUserOrders] = useState<OrderRecord[]>([]);
   const [myReviews, setMyReviews] = useState<Testimonial[]>([]);
 
-  const [inspectedProduct, setInspectedProduct] = useState<Product | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
+  const [cartInitialStep, setCartInitialStep] = useState<'bag' | 'checkout'>('bag');
   const [wishlistOpen, setWishlistOpen] = useState(false);
   const [authModal, setAuthModal] = useState<{
     open: boolean;
@@ -136,16 +145,17 @@ export default function App() {
 
   const navigate = useCallback((path: string) => {
     const next = normalizePath(path);
-    if (window.location.pathname !== next) {
+    const currentFull = `${window.location.pathname}${window.location.search}`;
+    if (currentFull !== next) {
       window.history.pushState({}, '', next);
     }
     setCurrentPath(next);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo(0, 0);
   }, []);
 
   useEffect(() => {
     const handlePopState = () => {
-      setCurrentPath(normalizePath(window.location.pathname));
+      setCurrentPath(normalizePath(`${window.location.pathname}${window.location.search}`));
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
@@ -164,6 +174,9 @@ export default function App() {
         if (data?.testimonialsMeta) setTestimonialsMeta(data.testimonialsMeta);
         if (Array.isArray(data?.categories) && data.categories.length) {
           setCategories(data.categories);
+        }
+        if (Array.isArray(data?.scentFamilies)) {
+          setScentFamilies(data.scentFamilies);
         }
         if (Array.isArray(data?.campaigns) && data.campaigns.length) {
           setCampaigns(data.campaigns);
@@ -194,11 +207,22 @@ export default function App() {
     trackMetaPageView(siteSettings.metaPixelId);
   }, [currentPath, siteSettings.metaPixelId]);
 
-  // Fire Meta Pixel ViewContent whenever a fragrance modal opens
+  const isProductRoute =
+    currentPath.startsWith('/product/') || currentPath.startsWith('/shop/product/');
+  const requestedProductSlug = currentPath.startsWith('/shop/product/')
+    ? decodeURIComponent(currentPath.slice('/shop/product/'.length).split('/')[0] || '')
+    : currentPath.startsWith('/product/')
+    ? decodeURIComponent(currentPath.slice('/product/'.length).split('/')[0] || '')
+    : '';
+  const activeRouteProduct = isProductRoute
+    ? products.find((p) => p.slug === requestedProductSlug || p.id === requestedProductSlug)
+    : undefined;
+
+  // Fire Meta Pixel ViewContent whenever a dedicated Product Detail Page opens
   useEffect(() => {
-    if (!inspectedProduct) return;
-    trackMetaViewContent(inspectedProduct, siteSettings.metaPixelId);
-  }, [inspectedProduct, siteSettings.metaPixelId]);
+    if (!activeRouteProduct) return;
+    trackMetaViewContent(activeRouteProduct, siteSettings.metaPixelId);
+  }, [activeRouteProduct, siteSettings.metaPixelId]);
 
   const handleToggleWishlist = async (productId: string) => {
     setWishlist((prev) =>
@@ -264,10 +288,66 @@ export default function App() {
     );
   };
 
-  const handleInspectById = (productId: string) => {
-    const found = products.find((p) => p.id === productId);
-    if (found) setInspectedProduct(found);
+  const handleBuyNow = (product: Product, sizeLabel: string, qty = 1) => {
+    handleAddToCart(product, sizeLabel, qty);
+    setCartInitialStep('checkout');
+    setCartOpen(true);
   };
+
+  const handleInspectProduct = useCallback(
+    (product: Product) => {
+      navigate(`/product/${encodeURIComponent(product.slug || product.id)}`);
+    },
+    [navigate]
+  );
+
+  const handleInspectById = useCallback(
+    (productId: string) => {
+      const found = products.find((p) => p.id === productId || p.slug === productId);
+      if (found) handleInspectProduct(found);
+    },
+    [handleInspectProduct, products]
+  );
+
+  const handleSelectCategoryAndBrowse = useCallback(
+    (cat: 'all' | ProductCategory) => {
+      setActiveCategory(cat);
+      navigate(cat === 'all' ? '/shop' : `/shop?category=${encodeURIComponent(cat)}`);
+    },
+    [navigate]
+  );
+
+  const handleExploreHero = useCallback(
+    (target: string, ctaLabel?: string) => {
+      const normalizedCta = (ctaLabel || '').trim().toLowerCase();
+      if (target === 'all') {
+        navigate('/shop');
+        return;
+      }
+      if (categories.some((c) => c.id === target)) {
+        navigate(`/shop?category=${encodeURIComponent(target)}`);
+        return;
+      }
+      if (normalizedCta === 'shop now' || normalizedCta === 'shop all') {
+        navigate('/shop');
+        return;
+      }
+      if (normalizedCta.includes('shop attar')) {
+        navigate('/shop?category=attar');
+        return;
+      }
+      if (normalizedCta.includes('shop perfume')) {
+        navigate('/shop?category=perfume');
+        return;
+      }
+      if (normalizedCta.includes('shop combo')) {
+        navigate('/shop?category=combo');
+        return;
+      }
+      handleInspectById(target);
+    },
+    [categories, handleInspectById, navigate]
+  );
 
   const handleAuthSuccess = async (
     loggedUser: AuthUser,
@@ -316,24 +396,39 @@ export default function App() {
     return <AdminPage onNavigate={navigate} onStorefrontSync={refreshCatalog} />;
   }
 
-  const isCampaignRoute =
-    currentPath === '/campaign' || currentPath.startsWith('/campaign/');
-  const requestedCampaignSlug = currentPath.startsWith('/campaign/')
-    ? currentPath.slice('/campaign/'.length).split('/')[0]
-    : '';
-  const resolvedCampaign =
-    (requestedCampaignSlug
-      ? campaigns.find((c) => c.slug === requestedCampaignSlug)
-      : undefined) ||
-    campaigns.find((c) => c.enabled) ||
-    campaigns[0] ||
-    DEFAULT_CAMPAIGN;
+  const [routePath, routeSearch = ''] = currentPath.split('?');
+  const shopParams = new URLSearchParams(routeSearch);
+  const isShopRoute = routePath === '/shop';
+  const isLegacyCampaignRoute =
+    routePath === '/campaign' || routePath.startsWith('/campaign/');
+  const shopFilter = shopParams.get('filter') || '';
+  const shopCategoryParam = shopParams.get('category') || '';
+  const shopCampaignSlug =
+    shopParams.get('campaign') ||
+    (routePath.startsWith('/campaign/')
+      ? decodeURIComponent(routePath.slice('/campaign/'.length).split('/')[0] || '')
+      : '');
+
+  const activeShopCampaign =
+    shopCampaignSlug || isLegacyCampaignRoute
+      ? (shopCampaignSlug
+          ? campaigns.find((c) => c.slug === shopCampaignSlug)
+          : undefined) ||
+        campaigns.find((c) => c.enabled) ||
+        campaigns[0] ||
+        DEFAULT_CAMPAIGN
+      : undefined;
+
+  const shopCategory: 'all' | ProductCategory =
+    shopCategoryParam && shopCategoryParam !== 'all'
+      ? (shopCategoryParam as ProductCategory)
+      : 'all';
 
   return (
     <div
       id="top"
       lang={lang}
-      className="min-h-screen flex flex-col bg-white text-[#121212] overflow-x-hidden max-w-full"
+      className="min-h-screen flex flex-col bg-[#FAF9F6] text-[#1A1A1A] overflow-x-hidden max-w-full"
     >
       <Navbar
         lang={lang}
@@ -350,16 +445,20 @@ export default function App() {
         currentPath={currentPath}
         onNavigate={navigate}
         onOpenWishlist={() => setWishlistOpen(true)}
-        onOpenCart={() => setCartOpen(true)}
+        onOpenCart={() => {
+          setCartInitialStep('bag');
+          setCartOpen(true);
+        }}
         onOpenAuth={(mode = 'login') =>
           setAuthModal({ open: true, tab: 'account', authMode: mode })
         }
         onOpenTrackOrder={() =>
           setAuthModal({ open: true, tab: 'track', authMode: 'login' })
         }
+        onLogout={handleLogout}
       />
 
-      {currentPath === '/profile' ? (
+      {routePath === '/profile' ? (
         <main className="flex-1">
           <CustomerProfilePage
             lang={lang}
@@ -375,22 +474,54 @@ export default function App() {
             onBackToStore={() => navigate('/')}
           />
         </main>
-      ) : isCampaignRoute ? (
+      ) : isProductRoute ? (
         <main className="flex-1">
-          <CampaignPage
-            campaign={resolvedCampaign}
-            campaigns={campaigns}
-            products={products}
+          <ProductDetailPage
+            product={activeRouteProduct}
+            allProducts={products}
+            categories={categories}
+            testimonials={testimonials}
+            userOrders={userOrders}
             lang={lang}
             wishlist={wishlist}
+            user={user}
+            authToken={authToken}
+            siteSettings={siteSettings}
             onToggleWishlist={handleToggleWishlist}
             onAddToCart={handleAddToCart}
-            onInspect={setInspectedProduct}
-            onSelectCampaign={(slug) => navigate(`/campaign/${slug}`)}
-            onBackToStore={() => navigate('/')}
+            onBuyNow={handleBuyNow}
+            onSelectCategoryAndBrowse={handleSelectCategoryAndBrowse}
+            onInspectProduct={handleInspectProduct}
+            onNavigate={navigate}
+            onOpenAuth={(mode = 'login') =>
+              setAuthModal({ open: true, tab: 'account', authMode: mode })
+            }
+            onReviewSubmitted={(review) => setMyReviews((prev) => [review, ...prev])}
           />
+          <NewsletterSection lang={lang} />
         </main>
-      ) : POLICY_SLUGS.has(currentPath) ? (
+      ) : isShopRoute || isLegacyCampaignRoute ? (
+        <main className="flex-1">
+          <ShopPage
+            products={products}
+            categories={categories}
+            scentFamilies={scentFamilies}
+            campaigns={campaigns}
+            lang={lang}
+            wishlist={wishlist}
+            searchQuery={searchQuery}
+            activeCategory={shopCategory}
+            isWhatsNew={shopFilter === 'new'}
+            activeCampaign={activeShopCampaign}
+            onClearSearch={() => setSearchQuery('')}
+            onToggleWishlist={handleToggleWishlist}
+            onAddToCart={handleAddToCart}
+            onInspect={handleInspectProduct}
+            onNavigate={navigate}
+          />
+          <NewsletterSection lang={lang} />
+        </main>
+      ) : POLICY_SLUGS.has(routePath) ? (
         <main className="flex-1">
           <PolicyAndContactPage
             page={currentPath as PolicyPageSlug}
@@ -402,18 +533,21 @@ export default function App() {
         </main>
       ) : (
         <main className="flex-1">
+          {/* 1. Panoramic Hero Carousel */}
           <HeroSlider
             slides={heroSlides}
             lang={lang}
-            onExploreProduct={handleInspectById}
+            onExploreProduct={handleExploreHero}
           />
 
+          {/* 2. Top Categories */}
           <TopCategories
             lang={lang}
             categories={categories}
-            onSelectCategory={(cat) => setActiveCategory(cat)}
+            onSelectCategory={handleSelectCategoryAndBrowse}
           />
 
+          {/* 3. All Products Filterable Grid */}
           <AllFragrancesSection
             products={products}
             lang={lang}
@@ -421,13 +555,33 @@ export default function App() {
             wishlist={wishlist}
             onToggleWishlist={handleToggleWishlist}
             onAddToCart={handleAddToCart}
-            onInspect={setInspectedProduct}
+            onInspect={handleInspectProduct}
             activeCategory={activeCategory}
             onSelectCategory={setActiveCategory}
             searchQuery={searchQuery}
             onClearSearch={() => setSearchQuery('')}
           />
 
+          {/* 4. Curated Perfume Lines */}
+          <CuratedLinesSection
+            products={products}
+            lang={lang}
+            onSelectCategory={handleSelectCategoryAndBrowse}
+            onInspect={handleInspectProduct}
+          />
+
+          {/* 5. Khushboo Privé / Loyalty & Rewards Tabs */}
+          <LoyaltyShowcaseSection
+            lang={lang}
+            user={user}
+            onOpenAuth={(mode = 'register') =>
+              setAuthModal({ open: true, tab: 'account', authMode: mode })
+            }
+            onNavigateProfile={() => navigate('/profile')}
+            onBrowseAll={() => navigate('/shop')}
+          />
+
+          {/* 6. New & Exclusive Carousel */}
           <NewArrivalsSection
             products={products}
             lang={lang}
@@ -435,9 +589,11 @@ export default function App() {
             wishlist={wishlist}
             onToggleWishlist={handleToggleWishlist}
             onAddToCart={handleAddToCart}
-            onInspect={setInspectedProduct}
+            onInspect={handleInspectProduct}
+            onViewAll={() => navigate('/shop?filter=new')}
           />
 
+          {/* 7. Best Sellers & Flash Sale */}
           <BestsellersSection
             products={products}
             lang={lang}
@@ -445,45 +601,30 @@ export default function App() {
             wishlist={wishlist}
             onToggleWishlist={handleToggleWishlist}
             onAddToCart={handleAddToCart}
-            onInspect={setInspectedProduct}
+            onInspect={handleInspectProduct}
+            onViewAll={() => navigate('/shop')}
           />
 
-          <AttarCollectionSection
+          <FlashSaleSection
             products={products}
             lang={lang}
             categories={categories}
             wishlist={wishlist}
             onToggleWishlist={handleToggleWishlist}
             onAddToCart={handleAddToCart}
-            onInspect={setInspectedProduct}
-            onViewAllAttars={() => {
-              setActiveCategory('attar');
-              document.getElementById('all-fragrances')?.scrollIntoView({ behavior: 'smooth' });
-            }}
+            onInspect={handleInspectProduct}
           />
 
-          <ComboOffersSection
+          {/* 8. Category Editorial Showcases */}
+          <CategoryShowcaseSection
             products={products}
             lang={lang}
             categories={categories}
             wishlist={wishlist}
             onToggleWishlist={handleToggleWishlist}
             onAddToCart={handleAddToCart}
-            onInspect={setInspectedProduct}
-            onExploreCombos={() => {
-              setActiveCategory('combo');
-              document.getElementById('all-fragrances')?.scrollIntoView({ behavior: 'smooth' });
-            }}
-          />
-
-          <PerfumeCollectionSection
-            products={products}
-            lang={lang}
-            categories={categories}
-            wishlist={wishlist}
-            onToggleWishlist={handleToggleWishlist}
-            onAddToCart={handleAddToCart}
-            onInspect={setInspectedProduct}
+            onInspect={handleInspectProduct}
+            onSelectCategory={handleSelectCategoryAndBrowse}
           />
 
           <UpcomingBannerSection
@@ -492,6 +633,7 @@ export default function App() {
             showBanner={siteSettings.showUpcomingBanner}
           />
 
+          {/* 9. What People Say */}
           <TestimonialsSection
             testimonials={testimonials}
             testimonialsMeta={testimonialsMeta}
@@ -499,6 +641,7 @@ export default function App() {
             onInspectProduct={handleInspectById}
           />
 
+          {/* 10. Service Highlights & Minimalist Newsletter */}
           <TrustBadgesSection lang={lang} />
 
           <NewsletterSection lang={lang} />
@@ -520,20 +663,14 @@ export default function App() {
         }
       />
 
-      {/* Interactive Modals & Slide-Over Drawers */}
-      <ProductModal
-        key={inspectedProduct?.id || 'none'}
-        product={inspectedProduct}
-        lang={lang}
-        isWishlisted={inspectedProduct ? wishlist.includes(inspectedProduct.id) : false}
-        onClose={() => setInspectedProduct(null)}
-        onToggleWishlist={handleToggleWishlist}
-        onAddToCart={handleAddToCart}
-      />
-
+      {/* Slide-Over Drawers */}
       <CartDrawer
         open={cartOpen}
-        onClose={() => setCartOpen(false)}
+        initialStep={cartInitialStep}
+        onClose={() => {
+          setCartOpen(false);
+          setCartInitialStep('bag');
+        }}
         items={cart}
         products={products}
         lang={lang}
@@ -558,7 +695,7 @@ export default function App() {
         lang={lang}
         onToggleWishlist={handleToggleWishlist}
         onAddToCart={handleAddToCart}
-        onInspect={setInspectedProduct}
+        onInspect={handleInspectProduct}
       />
 
       <AuthAndTrackModal

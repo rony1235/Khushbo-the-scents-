@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Activity,
   ArrowDown,
@@ -6,6 +6,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Edit3,
   ExternalLink,
   Eye,
   EyeOff,
@@ -14,19 +15,24 @@ import {
   Save,
   Sparkles,
   Star,
+  Tag,
   Trash2,
+  X,
 } from 'lucide-react';
 import type {
   CampaignConfig,
   CategoryCard,
   HeroSlide,
   Product,
+  ScentFamilyItem,
   SiteSettings,
   Testimonial,
   TestimonialsConfig,
   UpcomingRelease,
 } from '../../types/khushboo.ts';
+import { DEFAULT_SCENT_FAMILIES } from '../../data/catalog.ts';
 import { AdminImageField } from './AdminImageField.tsx';
+import { AdminPolicyPagesEditor } from './AdminPolicyPagesEditor.tsx';
 
 const SLIDE_BG_PRESETS = [
   {
@@ -810,6 +816,7 @@ export const AdminHomepageContentEditor: React.FC<{
   testimonials: Testimonial[];
   testimonialsMeta: TestimonialsConfig;
   categories: CategoryCard[];
+  scentFamilies?: ScentFamilyItem[];
   siteSettings: SiteSettings;
   products: Product[];
   adminToken: string;
@@ -820,12 +827,13 @@ export const AdminHomepageContentEditor: React.FC<{
   testimonials: initTestimonials,
   testimonialsMeta: initMeta,
   categories: initCategories,
+  scentFamilies: initScentFamilies = DEFAULT_SCENT_FAMILIES,
   siteSettings: initSettings,
   products,
   adminToken,
   onSaved,
 }) => {
-  const [subTab, setSubTab] = useState<'hero' | 'upcoming' | 'testimonials' | 'settings'>('hero');
+  const [subTab, setSubTab] = useState<'hero' | 'upcoming' | 'testimonials' | 'settings' | 'policies'>('hero');
   const [slides, setSlides] = useState<HeroSlide[]>(() => JSON.parse(JSON.stringify(initSlides)));
   const [upcoming, setUpcoming] = useState<UpcomingRelease[]>(() =>
     JSON.parse(JSON.stringify(initUpcoming))
@@ -838,12 +846,141 @@ export const AdminHomepageContentEditor: React.FC<{
   const [categories, setCategories] = useState<CategoryCard[]>(() =>
     JSON.parse(JSON.stringify(initCategories))
   );
+  const [scentFamilies, setScentFamilies] = useState<ScentFamilyItem[]>(() =>
+    JSON.parse(JSON.stringify(initScentFamilies))
+  );
+  const [newScentName, setNewScentName] = useState('');
+  const [newScentNameBn, setNewScentNameBn] = useState('');
+  const [editingScentId, setEditingScentId] = useState<string | null>(null);
+  const [editingScentName, setEditingScentName] = useState('');
+  const [editingScentNameBn, setEditingScentNameBn] = useState('');
+  const [scentError, setScentError] = useState('');
   const [settings, setSettings] = useState<SiteSettings>(() =>
     JSON.parse(JSON.stringify(initSettings))
   );
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
   const [showCapiToken, setShowCapiToken] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/scent-families')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.scentFamilies)) {
+          setScentFamilies(data.scentFamilies);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleAddScentFamily = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = newScentName.trim();
+    if (!cleanName) return;
+    setSaving(true);
+    setScentError('');
+    setSavedMsg('');
+    try {
+      const res = await fetch('/api/scent-families', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({
+          name: cleanName,
+          nameBn: newScentNameBn.trim() || cleanName,
+        }),
+      });
+      const data = (await res.json()) as {
+        scentFamilies?: ScentFamilyItem[];
+        error?: string;
+      };
+      if (!res.ok) {
+        setScentError(data.error || 'Could not add scent family.');
+        return;
+      }
+      if (Array.isArray(data.scentFamilies)) {
+        setScentFamilies(data.scentFamilies);
+      }
+      setNewScentName('');
+      setNewScentNameBn('');
+      setSavedMsg(`Added scent family "${cleanName}".`);
+      onSaved();
+    } catch {
+      setScentError('Network error while adding scent family.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveEditScentFamily = async (id: string) => {
+    const cleanName = editingScentName.trim();
+    if (!cleanName) return;
+    setSaving(true);
+    setScentError('');
+    setSavedMsg('');
+    try {
+      const res = await fetch(`/api/scent-families/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({
+          name: cleanName,
+          nameBn: editingScentNameBn.trim() || cleanName,
+        }),
+      });
+      const data = (await res.json()) as {
+        scentFamilies?: ScentFamilyItem[];
+        error?: string;
+      };
+      if (!res.ok) {
+        setScentError(data.error || 'Could not update scent family.');
+        return;
+      }
+      if (Array.isArray(data.scentFamilies)) {
+        setScentFamilies(data.scentFamilies);
+      }
+      setEditingScentId(null);
+      setSavedMsg(`Updated "${cleanName}".`);
+      onSaved();
+    } catch {
+      setScentError('Network error while updating scent family.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteScentFamily = async (sf: ScentFamilyItem) => {
+    setSaving(true);
+    setScentError('');
+    setSavedMsg('');
+    try {
+      const res = await fetch(`/api/scent-families/${encodeURIComponent(sf.id)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      const data = (await res.json()) as {
+        scentFamilies?: ScentFamilyItem[];
+        error?: string;
+      };
+      if (!res.ok) {
+        setScentError(data.error || 'Could not delete scent family.');
+        return;
+      }
+      if (Array.isArray(data.scentFamilies)) {
+        setScentFamilies(data.scentFamilies);
+      }
+      setSavedMsg(`Deleted scent family "${sf.name}".`);
+      onSaved();
+    } catch {
+      setScentError('Network error while deleting scent family.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const saveEndpoint = async (url: string, body: unknown, label: string) => {
     setSaving(true);
@@ -918,6 +1055,7 @@ export const AdminHomepageContentEditor: React.FC<{
               ['upcoming', 'Upcoming Banner'],
               ['testimonials', 'Testimonials & Lifestyle'],
               ['settings', 'Categories & Site Settings'],
+              ['policies', 'Policy & Contact Pages'],
             ] as const
           ).map(([key, label]) => (
             <button
@@ -1704,10 +1842,177 @@ export const AdminHomepageContentEditor: React.FC<{
             </div>
           </div>
 
+          {/* Scent Families Manager */}
           <div className="p-5 rounded-2xl bg-[#13171D] border border-white/10 space-y-4">
-            <h3 className="text-base font-semibold text-white">
-              Delivery Charges, WhatsApp & Footer Details
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-semibold text-white flex items-center gap-2">
+                  <Tag className="w-4 h-4 text-[#C8A464]" />
+                  <span>Scent Families ({scentFamilies.length})</span>
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Manage fragrance scent families. Changes sync immediately with the Product Editor dropdown and the storefront Shop filter sidebar.
+                </p>
+              </div>
+            </div>
+
+            <form
+              onSubmit={handleAddScentFamily}
+              className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3 items-end"
+            >
+              <div>
+                <label className="block text-[11px] text-slate-300 mb-1">
+                  English Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newScentName}
+                  onChange={(e) => setNewScentName(e.target.value)}
+                  placeholder="e.g. Woody & Oud"
+                  className="w-full h-9 px-3 rounded-lg bg-[#0B0E11] border border-white/10 text-xs text-white focus:outline-none focus:border-[#C8A464]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-slate-300 mb-1">
+                  Bangla Name (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={newScentNameBn}
+                  onChange={(e) => setNewScentNameBn(e.target.value)}
+                  placeholder="e.g. উডি ও উদ"
+                  className="w-full h-9 px-3 rounded-lg bg-[#0B0E11] border border-white/10 text-xs text-white focus:outline-none focus:border-[#C8A464]"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={saving || !newScentName.trim()}
+                className="h-9 px-4 rounded-lg bg-[#0D2B22] hover:bg-[#143d31] text-[#EAD8C8] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>+ Add Scent Family</span>
+              </button>
+            </form>
+
+            {scentError && <p className="text-xs text-red-400">{scentError}</p>}
+
+            {scentFamilies.length === 0 ? (
+              <p className="text-xs text-slate-400 italic">
+                No scent families configured yet. Add one above.
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-2.5">
+                {scentFamilies.map((sf) => {
+                  const isEditing = editingScentId === sf.id;
+                  if (isEditing) {
+                    return (
+                      <div
+                        key={sf.id}
+                        className="flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-[#0B0E11] border border-[#C8A464]/50"
+                      >
+                        <input
+                          type="text"
+                          value={editingScentName}
+                          onChange={(e) => setEditingScentName(e.target.value)}
+                          placeholder="English name"
+                          className="h-8 px-2.5 rounded-lg bg-[#13171D] border border-white/10 text-xs text-white w-36"
+                        />
+                        <input
+                          type="text"
+                          value={editingScentNameBn}
+                          onChange={(e) => setEditingScentNameBn(e.target.value)}
+                          placeholder="Bangla name"
+                          className="h-8 px-2.5 rounded-lg bg-[#13171D] border border-white/10 text-xs text-white w-36"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleSaveEditScentFamily(sf.id)}
+                          disabled={saving || !editingScentName.trim()}
+                          aria-label={`Save ${sf.name}`}
+                          className="h-8 px-2.5 rounded-lg bg-[#C8A464] text-[#121212] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Save</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingScentId(null)}
+                          aria-label="Cancel edit"
+                          className="h-8 w-8 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 flex items-center justify-center cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={sf.id}
+                      className="inline-flex items-center gap-2.5 pl-3.5 pr-2 py-2 rounded-xl bg-[#0B0E11] border border-white/10 text-xs text-white"
+                    >
+                      <div className="leading-tight">
+                        <span className="font-medium text-white">{sf.name}</span>
+                        {sf.nameBn && sf.nameBn !== sf.name && (
+                          <span className="text-slate-400 ml-1.5">({sf.nameBn})</span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingScentId(sf.id);
+                          setEditingScentName(sf.name);
+                          setEditingScentNameBn(sf.nameBn || '');
+                        }}
+                        aria-label={`Edit ${sf.name}`}
+                        className="w-6 h-6 rounded-md hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer"
+                      >
+                        <Edit3 className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteScentFamily(sf)}
+                        disabled={saving}
+                        aria-label={`Delete ${sf.name}`}
+                        className="w-6 h-6 rounded-md hover:bg-red-500/15 text-slate-400 hover:text-red-400 flex items-center justify-center cursor-pointer disabled:opacity-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="p-5 rounded-2xl bg-[#13171D] border border-white/10 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-semibold text-white">
+                  Delivery Charges, Contact &amp; Social Media Links
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Configure Dhaka/nationwide delivery rates, contact studio info, and Footer/Contact social profiles.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  saveEndpoint(
+                    '/api/admin/settings',
+                    { categories, siteSettings: settings },
+                    'Contact & social settings'
+                  )
+                }
+                disabled={saving}
+                className="h-9 px-4 rounded-lg bg-[#C8A464] text-[#121212] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>{saving ? 'Saving...' : 'Save Site Settings'}</span>
+              </button>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
                 <label className="block text-[11px] text-slate-300 mb-1">
@@ -1800,6 +2105,62 @@ export const AdminHomepageContentEditor: React.FC<{
                   onChange={(e) => setSettings({ ...settings, slogan: e.target.value })}
                   className="w-full h-9 px-3 rounded-lg bg-[#0B0E11] border border-white/10 text-xs text-white"
                 />
+              </div>
+            </div>
+
+            {/* Social Media Links (Facebook, Instagram, TikTok) */}
+            <div className="pt-4 border-t border-white/10 space-y-3">
+              <div>
+                <h4 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#C8A464]">
+                  Social Media Links (Footer &amp; Contact Page)
+                </h4>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Paste full profile links below. Leave any field blank to hide that icon from the storefront.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-[11px] text-slate-300 mb-1">
+                    Facebook URL
+                  </label>
+                  <input
+                    type="url"
+                    value={settings.facebookUrl ?? ''}
+                    onChange={(e) =>
+                      setSettings({ ...settings, facebookUrl: e.target.value })
+                    }
+                    placeholder="https://facebook.com/khushboobd"
+                    className="w-full h-9 px-3 rounded-lg bg-[#0B0E11] border border-white/10 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#C8A464]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-slate-300 mb-1">
+                    Instagram URL
+                  </label>
+                  <input
+                    type="url"
+                    value={settings.instagramUrl ?? ''}
+                    onChange={(e) =>
+                      setSettings({ ...settings, instagramUrl: e.target.value })
+                    }
+                    placeholder="https://instagram.com/khushboobd"
+                    className="w-full h-9 px-3 rounded-lg bg-[#0B0E11] border border-white/10 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#C8A464]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-slate-300 mb-1">
+                    TikTok URL
+                  </label>
+                  <input
+                    type="url"
+                    value={settings.tiktokUrl ?? ''}
+                    onChange={(e) =>
+                      setSettings({ ...settings, tiktokUrl: e.target.value })
+                    }
+                    placeholder="https://tiktok.com/@khushboobd"
+                    className="w-full h-9 px-3 rounded-lg bg-[#0B0E11] border border-white/10 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#C8A464]"
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -1911,6 +2272,17 @@ export const AdminHomepageContentEditor: React.FC<{
             </div>
           </div>
         </div>
+      )}
+
+      {/* Sub-tab 5: Policy & Contact Pages CMS */}
+      {subTab === 'policies' && (
+        <AdminPolicyPagesEditor
+          categories={categories}
+          settings={settings}
+          adminToken={adminToken}
+          onUpdatedSettings={(next) => setSettings(next)}
+          onSaved={onSaved}
+        />
       )}
     </div>
   );

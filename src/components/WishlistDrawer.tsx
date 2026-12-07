@@ -33,17 +33,17 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/55 backdrop-blur-xs" onClick={onClose}>
       <aside
-        className="w-full sm:max-w-md bg-white h-full flex flex-col shadow-2xl"
+        className="w-full sm:max-w-md bg-[#FAF9F6] h-full flex flex-col shadow-2xl"
         onClick={(e) => e.stopPropagation()}
         aria-label={t.yourWishlist}
       >
-        <div className="px-6 py-4 border-b border-[#121212]/10 flex items-center justify-between">
-          <h2 className="font-editorial text-xl font-semibold text-[#121212]">{t.yourWishlist}</h2>
+        <div className="px-6 py-4 bg-white border-b border-[#EAE6DF] flex items-center justify-between">
+          <h2 className="font-editorial text-2xl font-normal text-[#1A1A1A]">{t.yourWishlist}</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close wishlist"
-            className="w-8 h-8 rounded-full hover:bg-[#F5EFE6] flex items-center justify-center cursor-pointer"
+            className="w-8 h-8 rounded-full hover:bg-[#F7F1E8] flex items-center justify-center cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -52,13 +52,13 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
         <div className="flex-1 overflow-y-auto px-6 py-5">
           {saved.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center py-12">
-              <div className="w-14 h-14 rounded-full bg-[#F5EFE6] text-[#0D2B22] flex items-center justify-center mb-4">
+              <div className="w-14 h-14 rounded-full bg-[#F7F1E8] text-[#C8A165] flex items-center justify-center mb-4">
                 <Heart className="w-6 h-6" />
               </div>
-              <p className="font-editorial text-xl text-[#121212] mb-1.5">
+              <p className="font-editorial text-2xl text-[#1A1A1A] mb-1.5">
                 {lang === 'en' ? 'No saved scents yet' : 'তালিকা এখনো খালি'}
               </p>
-              <p className="text-xs text-[#121212]/60 max-w-xs">{t.emptyWishlist}</p>
+              <p className="text-xs text-[#1A1A1A]/60 max-w-xs">{t.emptyWishlist}</p>
             </div>
           ) : (
             <div className="space-y-4">
@@ -70,7 +70,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
                 return (
                   <div
                     key={product.id}
-                    className="flex gap-3.5 pb-4 border-b border-[#121212]/8"
+                    className="flex gap-3.5 pb-4 border-b border-[#EAE6DF]"
                   >
                     <button
                       type="button"
@@ -78,7 +78,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
                         onClose();
                         onInspect(product);
                       }}
-                      className="w-20 h-24 rounded-xl overflow-hidden bg-[#121417] shrink-0 cursor-pointer"
+                      className="w-20 h-24 rounded-xl overflow-hidden bg-[#F7F6F2] shrink-0 cursor-pointer border border-[#EAE6DF]"
                     >
                       {product.customArt && !defaultSize.image ? (
                         <CustomBottleArt variant={product.customArt} />
@@ -94,24 +94,24 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
                     <div className="flex-1 min-w-0 flex flex-col justify-between">
                       <div>
                         <div className="flex items-start justify-between gap-2">
-                          <h3 className="font-sans text-sm font-semibold text-[#121212] truncate">
+                          <h3 className="font-sans text-sm font-semibold text-[#1A1A1A] truncate">
                             {lang === 'en' ? product.name : product.nameBn}
                           </h3>
                           <button
                             type="button"
                             onClick={() => onToggleWishlist(product.id)}
                             aria-label="Remove from wishlist"
-                            className="text-[#121212]/40 hover:text-[#8E2424] cursor-pointer"
+                            className="text-[#1A1A1A]/40 hover:text-[#8E2424] cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
-                        <p className="text-xs text-[#121212]/60">
+                        <p className="text-xs text-[#1A1A1A]/60">
                           {lang === 'en' ? product.inspiredBy : product.inspiredByBn}
                         </p>
-                        <p className="text-xs font-bold mt-1 tabular-nums">
+                        <p className="text-xs font-semibold text-[#C8A165] mt-1 tabular-nums">
                           {formatBDT(pricing.finalPrice, lang)}{' '}
-                          <span className="font-normal text-[#121212]/55">
+                          <span className="font-normal text-[#1A1A1A]/55">
                             ({lang === 'en' ? defaultSize.label : defaultSize.labelBn})
                           </span>
                         </p>
@@ -120,10 +120,10 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
                         type="button"
                         disabled={!isInStock}
                         onClick={() => onAddToCart(product, defaultSize.label)}
-                        className={`mt-2 h-8 px-4 rounded-full text-[11px] font-semibold self-start ${
+                        className={`mt-2 h-8 px-4 rounded-full text-[11px] font-medium self-start ${
                           isInStock
-                            ? 'bg-[#121212] hover:bg-[#0D2B22] text-white cursor-pointer'
-                            : 'bg-[#121212]/15 text-[#121212]/45 cursor-not-allowed'
+                            ? 'bg-[#1A1A1A] hover:bg-[#2B1B13] text-white cursor-pointer'
+                            : 'bg-neutral-200 text-neutral-500 cursor-not-allowed'
                         }`}
                       >
                         {isInStock ? t.addToCart : lang === 'en' ? 'Out of Stock' : 'স্টক শেষ'}

@@ -1,14 +1,39 @@
 @import "tailwindcss";
 
+:root {
+  --theme-primary: #1A1A1A;
+  --theme-primary-foreground: #FFFFFF;
+  --theme-secondary: #C8A165;
+  --theme-secondary-foreground: #1A1A1A;
+  --theme-accent: #C8A165;
+  --theme-accent-foreground: #1A1A1A;
+  --theme-background: #FAF9F6;
+  --theme-foreground: #1A1A1A;
+  --theme-muted: #F3F4F6;
+  --theme-muted-foreground: #6B7280;
+  --theme-card: #FFFFFF;
+  --theme-card-foreground: #1A1A1A;
+  --theme-border: #E5E7EB;
+  --shop-dark: #111111;
+  --shop-gold: #C8A165;
+  --shop-pink: #C8A165;
+  --shop-white: #FAF9F6;
+  --theme-font-heading: "Cormorant Garamond", Georgia, serif;
+  --theme-font-body: "Inter", system-ui, sans-serif;
+}
+
 @theme {
   --font-serif: "Cormorant Garamond", Georgia, serif;
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Noto Sans Bengali", "Kalpurush", "SolaimanLipi", "Vrinda", "SutonnyMJ Regular", sans-serif;
   --font-bn: "Noto Sans Bengali", "Kalpurush", "SolaimanLipi", "Vrinda", "SutonnyMJ Regular", sans-serif;
-  --color-cream: #F5EFE6;
-  --color-emerald-deep: #0D2B22;
-  --color-peach-muted: #EAD8C8;
-  --color-charcoal: #121212;
-  --color-gold: #C8A464;
+  --color-ivory: #FAF9F6;
+  --color-noir: #1A1A1A;
+  --color-champagne: #C8A165;
+  --color-parchment: #F7F1E8;
+  --color-sand: #F8F4EF;
+  --color-stone: #EEECE3;
+  --color-espresso: #211B17;
+  --color-olive-badge: #7A8B6E;
 }
 
 @layer base {
@@ -16,16 +41,24 @@
   body {
     overflow-x: hidden;
     max-width: 100%;
+    background-color: var(--theme-background);
+    color: var(--theme-foreground);
   }
 
   html {
     scroll-behavior: smooth;
-    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Noto Sans Bengali", "Kalpurush", "SolaimanLipi", "Vrinda", "SutonnyMJ Regular", sans-serif;
+    font-family: var(--theme-font-body), "Noto Sans Bengali", "Kalpurush", "SolaimanLipi", "Vrinda", "SutonnyMJ Regular", sans-serif;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
-  h1, h2, h3, .font-editorial {
-    font-family: "Cormorant Garamond", Georgia, serif;
+  h1,
+  h2,
+  h3,
+  .font-editorial {
+    font-family: var(--theme-font-heading);
+    font-weight: 400;
+    letter-spacing: -0.03em;
     text-wrap: balance;
   }
 
@@ -34,7 +67,8 @@
   .admin-root h2,
   .admin-root h3,
   .admin-root .font-editorial {
-    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Noto Sans Bengali", "Kalpurush", "SolaimanLipi", "Vrinda", "SutonnyMJ Regular", sans-serif;
+    font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Noto Sans Bengali", "Kalpurush", "SolaimanLipi", "Vrinda", "SutonnyMJ Regular", sans-serif;
+    letter-spacing: normal;
   }
 
   html[lang="bn"],
@@ -47,6 +81,7 @@
     --font-serif: "Noto Sans Bengali", "Kalpurush", "SolaimanLipi", "Vrinda", "SutonnyMJ Regular", sans-serif;
     --font-sans: "Noto Sans Bengali", "Kalpurush", "SolaimanLipi", "Vrinda", "SutonnyMJ Regular", sans-serif;
     font-family: "Noto Sans Bengali", "Kalpurush", "SolaimanLipi", "Vrinda", "SutonnyMJ Regular", sans-serif;
+    letter-spacing: normal;
   }
 }
 
@@ -54,26 +89,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle Islamic geometric trellis line pattern for the Deep Emerald Bestsellers band & Cream sections */
-.emerald-geometric-bg {
-  background-color: #0D2B22;
-  background-image: url("data:image/svg+xml,%3Csvg width='120' height='120' viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23C8A464' stroke-opacity='0.11' stroke-width='0.8'%3E%3Ccircle cx='60' cy='60' r='44'/%3E%3Ccircle cx='60' cy='60' r='26'/%3E%3Cpath d='M60 4 L72 48 L116 60 L72 72 L60 116 L48 72 L4 60 L48 48 Z'/%3E%3Cpath d='M20 20 L60 36 L100 20 L84 60 L100 100 L60 84 L20 100 L36 60 Z'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 160px 160px;
-}
-
-.peach-ornament-bg {
-  background-color: #EAD8C8;
-  background-image: url("data:image/svg+xml,%3Csvg width='140' height='140' viewBox='0 0 140 140' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%238C6B4A' stroke-opacity='0.09' stroke-width='0.9'%3E%3Ccircle cx='70' cy='70' r='52'/%3E%3Ccircle cx='70' cy='70' r='34'/%3E%3Cpath d='M70 10 L84 56 L130 70 L84 84 L70 130 L56 84 L10 70 L56 56 Z'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 180px 180px;
-}
-
-.cream-ornament-bg {
-  background-color: #F5EFE6;
-  background-image: url("data:image/svg+xml,%3Csvg width='160' height='160' viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%239C8364' stroke-opacity='0.06' stroke-width='0.8'%3E%3Ccircle cx='80' cy='80' r='60'/%3E%3Cpath d='M80 12 L96 64 L148 80 L96 96 L80 148 L64 96 L12 80 L64 64 Z'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 200px 200px;
-}
-
-/* Hide scrollbars cleanly in horizontal carousels while preserving scroll */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -90,7 +105,7 @@
 
   body {
     background: #ffffff !important;
-    color: #121212 !important;
+    color: #1A1A1A !important;
   }
 
   body * {
@@ -119,4 +134,3 @@
     display: none !important;
   }
 }
-

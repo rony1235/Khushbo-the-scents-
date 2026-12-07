@@ -119,18 +119,18 @@ export const AuthAndTrackModal: React.FC<AuthAndTrackModalProps> = ({
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="absolute top-4 right-4 w-8 h-8 rounded-full hover:bg-[#F5EFE6] flex items-center justify-center cursor-pointer"
+          className="absolute top-4 right-4 w-8 h-8 rounded-full hover:bg-[#FAF9F6] flex items-center justify-center cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
 
         {/* Tabs */}
-        <div className="inline-flex p-1 rounded-full bg-[#F5EFE6] mb-6">
+        <div className="inline-flex p-1 rounded-full bg-[#FAF9F6] mb-6">
           <button
             type="button"
             onClick={() => setTab('account')}
             className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
-              tab === 'account' ? 'bg-[#121212] text-white' : 'text-[#121212]/70'
+              tab === 'account' ? 'bg-[#1A1A1A] text-white' : 'text-[#1A1A1A]/70'
             }`}
           >
             {lang === 'en' ? 'Account' : 'অ্যাকাউন্ট'}
@@ -139,7 +139,7 @@ export const AuthAndTrackModal: React.FC<AuthAndTrackModalProps> = ({
             type="button"
             onClick={() => setTab('track')}
             className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
-              tab === 'track' ? 'bg-[#121212] text-white' : 'text-[#121212]/70'
+              tab === 'track' ? 'bg-[#1A1A1A] text-white' : 'text-[#1A1A1A]/70'
             }`}
           >
             {lang === 'en' ? 'Track Order' : 'অর্ডার ট্র্যাক'}
@@ -149,14 +149,14 @@ export const AuthAndTrackModal: React.FC<AuthAndTrackModalProps> = ({
         {tab === 'account' ? (
           user ? (
             <div className="space-y-5">
-              <div className="p-4 rounded-2xl bg-[#F5EFE6] flex items-center justify-between gap-3">
+              <div className="p-4 rounded-2xl bg-[#FAF9F6] flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-full bg-[#0D2B22] text-[#EAD8C8] flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-full bg-[#211B17] text-[#FFF5E8] flex items-center justify-center shrink-0">
                     <User className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-[#121212] truncate">{user.name}</p>
-                    <p className="text-xs text-[#121212]/60 truncate">
+                    <p className="text-sm font-semibold text-[#1A1A1A] truncate">{user.name}</p>
+                    <p className="text-xs text-[#1A1A1A]/60 truncate">
                       {user.phone ? `${user.phone} · ` : ''}
                       {user.email}
                     </p>
@@ -165,7 +165,7 @@ export const AuthAndTrackModal: React.FC<AuthAndTrackModalProps> = ({
                 <button
                   type="button"
                   onClick={onLogout}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-xs font-semibold text-[#121212] hover:bg-[#121212] hover:text-white transition-colors cursor-pointer shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-xs font-semibold text-[#1A1A1A] hover:bg-[#1A1A1A] hover:text-white transition-colors cursor-pointer shrink-0"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span>{lang === 'en' ? 'Sign Out' : 'লগ আউট'}</span>
@@ -179,7 +179,7 @@ export const AuthAndTrackModal: React.FC<AuthAndTrackModalProps> = ({
                     onClose();
                     onOpenProfile();
                   }}
-                  className="w-full h-11 rounded-full bg-[#0D2B22] hover:bg-[#121212] text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-full h-11 rounded-full bg-[#211B17] hover:bg-[#1A1A1A] text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <span>
                     {lang === 'en'
@@ -191,11 +191,11 @@ export const AuthAndTrackModal: React.FC<AuthAndTrackModalProps> = ({
               )}
 
               <div>
-                <h3 className="font-sans text-xs font-semibold uppercase tracking-wider text-[#121212]/60 mb-3">
+                <h3 className="font-sans text-xs font-semibold uppercase tracking-wider text-[#1A1A1A]/60 mb-3">
                   {lang === 'en' ? 'Recent Orders' : 'সাম্প্রতিক অর্ডার'}
                 </h3>
                 {orders.length === 0 ? (
-                  <p className="text-xs text-[#121212]/60 py-4 text-center bg-[#FAF7F2] rounded-xl">
+                  <p className="text-xs text-[#1A1A1A]/60 py-4 text-center bg-[#FAF7F2] rounded-xl">
                     {lang === 'en' ? 'No orders placed in this account yet.' : 'এখনো কোনো অর্ডার নেই।'}
                   </p>
                 ) : (
@@ -203,11 +203,11 @@ export const AuthAndTrackModal: React.FC<AuthAndTrackModalProps> = ({
                     {orders.slice(0, 4).map((ord) => (
                       <div
                         key={ord.orderNumber}
-                        className="p-3.5 rounded-xl border border-[#121212]/10 flex items-center justify-between text-xs"
+                        className="p-3.5 rounded-xl border border-[#1A1A1A]/10 flex items-center justify-between text-xs"
                       >
                         <div>
-                          <p className="font-semibold text-[#121212]">#{ord.orderNumber}</p>
-                          <p className="text-[#0D2B22] text-[11px]">{ord.status}</p>
+                          <p className="font-semibold text-[#1A1A1A]">#{ord.orderNumber}</p>
+                          <p className="text-[#211B17] text-[11px]">{ord.status}</p>
                         </div>
                         <span className="font-bold tabular-nums">{formatBDT(ord.total, lang)}</span>
                       </div>
@@ -218,7 +218,7 @@ export const AuthAndTrackModal: React.FC<AuthAndTrackModalProps> = ({
             </div>
           ) : (
             <div>
-              <h2 className="font-editorial text-2xl font-semibold text-[#121212] mb-1">
+              <h2 className="font-editorial text-2xl font-semibold text-[#1A1A1A] mb-1">
                 {mode === 'login'
                   ? lang === 'en'
                     ? 'Welcome Back'
@@ -227,7 +227,7 @@ export const AuthAndTrackModal: React.FC<AuthAndTrackModalProps> = ({
                   ? 'Join Khushboo'
                   : 'খুশবু অ্যাকাউন্ট খুলুন'}
               </h2>
-              <p className="text-xs text-[#121212]/60 mb-5">
+              <p className="text-xs text-[#1A1A1A]/60 mb-5">
                 {lang === 'en'
                   ? 'Save your delivery address, view order history, and print official invoices.'
                   : 'আপনার ঠিকানা সংরক্ষণ করুন এবং অর্ডার ও ইনভয়েস দেখুন।'}
@@ -242,7 +242,7 @@ export const AuthAndTrackModal: React.FC<AuthAndTrackModalProps> = ({
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder={lang === 'en' ? 'Full Name *' : 'পুরো নাম *'}
-                      className="w-full h-10 px-3.5 rounded-xl border border-[#121212]/15 text-sm focus:outline-none focus:border-[#0D2B22]"
+                      className="w-full h-10 px-3.5 rounded-xl border border-[#1A1A1A]/15 text-sm focus:outline-none focus:border-[#211B17]"
                     />
                     <input
                       type="tel"
@@ -250,7 +250,7 @@ export const AuthAndTrackModal: React.FC<AuthAndTrackModalProps> = ({
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder={lang === 'en' ? 'Phone Number (01XXXXXXXXX) *' : 'মোবাইল নম্বর *'}
-                      className="w-full h-10 px-3.5 rounded-xl border border-[#121212]/15 text-sm focus:outline-none focus:border-[#0D2B22]"
+                      className="w-full h-10 px-3.5 rounded-xl border border-[#1A1A1A]/15 text-sm focus:outline-none focus:border-[#211B17]"
                     />
                     <input
                       type="email"
@@ -258,7 +258,7 @@ export const AuthAndTrackModal: React.FC<AuthAndTrackModalProps> = ({
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder={lang === 'en' ? 'Email Address *' : 'ইমেইল *'}
-                      className="w-full h-10 px-3.5 rounded-xl border border-[#121212]/15 text-sm focus:outline-none focus:border-[#0D2B22]"
+                      className="w-full h-10 px-3.5 rounded-xl border border-[#1A1A1A]/15 text-sm focus:outline-none focus:border-[#211B17]"
                     />
                   </>
                 ) : (
@@ -268,7 +268,7 @@ export const AuthAndTrackModal: React.FC<AuthAndTrackModalProps> = ({
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
                     placeholder={lang === 'en' ? 'Email or Phone Number' : 'ইমেইল বা মোবাইল নম্বর'}
-                    className="w-full h-10 px-3.5 rounded-xl border border-[#121212]/15 text-sm focus:outline-none focus:border-[#0D2B22]"
+                    className="w-full h-10 px-3.5 rounded-xl border border-[#1A1A1A]/15 text-sm focus:outline-none focus:border-[#211B17]"
                   />
                 )}
                 <input
@@ -278,13 +278,13 @@ export const AuthAndTrackModal: React.FC<AuthAndTrackModalProps> = ({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={lang === 'en' ? 'Password (min 6 chars)' : 'পাসওয়ার্ড'}
-                  className="w-full h-10 px-3.5 rounded-xl border border-[#121212]/15 text-sm focus:outline-none focus:border-[#0D2B22]"
+                  className="w-full h-10 px-3.5 rounded-xl border border-[#1A1A1A]/15 text-sm focus:outline-none focus:border-[#211B17]"
                 />
                 {error && <p className="text-xs text-[#8E2424]">{error}</p>}
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full h-10 rounded-full bg-[#121212] hover:bg-[#0D2B22] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                  className="w-full h-10 rounded-full bg-[#1A1A1A] hover:bg-[#211B17] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
                 >
                   {loading
                     ? '...'
@@ -298,7 +298,7 @@ export const AuthAndTrackModal: React.FC<AuthAndTrackModalProps> = ({
                 </button>
               </form>
 
-              <p className="text-xs text-center text-[#121212]/65 mt-4">
+              <p className="text-xs text-center text-[#1A1A1A]/65 mt-4">
                 {mode === 'login' ? (
                   <>
                     {lang === 'en' ? 'New to Khushboo?' : 'নতুন গ্রাহক?'}{' '}
@@ -308,7 +308,7 @@ export const AuthAndTrackModal: React.FC<AuthAndTrackModalProps> = ({
                         setMode('register');
                         setError('');
                       }}
-                      className="font-semibold text-[#0D2B22] underline cursor-pointer"
+                      className="font-semibold text-[#211B17] underline cursor-pointer"
                     >
                       {lang === 'en' ? 'Create Account' : 'রেজিস্টার করুন'}
                     </button>
@@ -322,7 +322,7 @@ export const AuthAndTrackModal: React.FC<AuthAndTrackModalProps> = ({
                         setMode('login');
                         setError('');
                       }}
-                      className="font-semibold text-[#0D2B22] underline cursor-pointer"
+                      className="font-semibold text-[#211B17] underline cursor-pointer"
                     >
                       {lang === 'en' ? 'Sign In' : 'সাইন ইন করুন'}
                     </button>
@@ -334,10 +334,10 @@ export const AuthAndTrackModal: React.FC<AuthAndTrackModalProps> = ({
         ) : (
           /* Order Tracking */
           <div>
-            <h2 className="font-editorial text-2xl font-semibold text-[#121212] mb-1">
+            <h2 className="font-editorial text-2xl font-semibold text-[#1A1A1A] mb-1">
               {lang === 'en' ? 'Track Your Order' : 'অর্ডার ট্র্যাক করুন'}
             </h2>
-            <p className="text-xs text-[#121212]/60 mb-4">
+            <p className="text-xs text-[#1A1A1A]/60 mb-4">
               {lang === 'en'
                 ? 'Enter your Khushboo order number (e.g. KHB-1042) to view status.'
                 : 'অর্ডারের অবস্থা জানতে আপনার অর্ডার নম্বর (যেমন KHB-1042) দিন।'}
@@ -349,11 +349,11 @@ export const AuthAndTrackModal: React.FC<AuthAndTrackModalProps> = ({
                 value={trackCode}
                 onChange={(e) => setTrackCode(e.target.value)}
                 placeholder="KHB-1042"
-                className="flex-1 h-10 px-3.5 rounded-xl border border-[#121212]/15 text-sm focus:outline-none focus:border-[#0D2B22]"
+                className="flex-1 h-10 px-3.5 rounded-xl border border-[#1A1A1A]/15 text-sm focus:outline-none focus:border-[#211B17]"
               />
               <button
                 type="submit"
-                className="h-10 px-4 rounded-xl bg-[#121212] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-10 px-4 rounded-xl bg-[#1A1A1A] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Search className="w-3.5 h-3.5" />
                 <span>{lang === 'en' ? 'Check' : 'দেখুন'}</span>
@@ -362,20 +362,20 @@ export const AuthAndTrackModal: React.FC<AuthAndTrackModalProps> = ({
 
             {trackError && <p className="text-xs text-[#8E2424]">{trackError}</p>}
             {trackedOrder && (
-              <div className="p-4 rounded-2xl bg-[#F5EFE6] space-y-2 text-xs">
+              <div className="p-4 rounded-2xl bg-[#FAF9F6] space-y-2 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-sm text-[#121212] inline-flex items-center gap-1.5">
-                    <Package className="w-4 h-4 text-[#0D2B22]" />
+                  <span className="font-bold text-sm text-[#1A1A1A] inline-flex items-center gap-1.5">
+                    <Package className="w-4 h-4 text-[#211B17]" />
                     #{trackedOrder.orderNumber}
                   </span>
-                  <span className="font-semibold text-[#0D2B22]">{trackedOrder.status}</span>
+                  <span className="font-semibold text-[#211B17]">{trackedOrder.status}</span>
                 </div>
-                <p className="text-[#121212]/65">
+                <p className="text-[#1A1A1A]/65">
                   {trackedOrder.city} · {trackedOrder.items.length} item(s) ·{' '}
                   <strong className="tabular-nums">{formatBDT(trackedOrder.total, lang)}</strong>
                 </p>
                 {trackedOrder.couponCode && (trackedOrder.couponDiscount ?? 0) > 0 && (
-                  <p className="text-[11px] font-semibold text-[#0D2B22] tabular-nums">
+                  <p className="text-[11px] font-semibold text-[#211B17] tabular-nums">
                     {lang === 'en'
                       ? `Promo ${trackedOrder.couponCode}: -${formatBDT(trackedOrder.couponDiscount!, lang)}`
                       : `প্রোমো ${trackedOrder.couponCode}: -${formatBDT(trackedOrder.couponDiscount!, lang)}`}

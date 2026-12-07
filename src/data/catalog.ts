@@ -3,7 +3,9 @@ import type {
   CategoryCard,
   Coupon,
   HeroSlide,
+  PolicyPagesConfig,
   Product,
+  ScentFamilyItem,
   SiteSettings,
   Testimonial,
   TestimonialsConfig,
@@ -1224,6 +1226,14 @@ export const DEFAULT_CATEGORIES: CategoryCard[] = [
   },
 ];
 
+export const DEFAULT_SCENT_FAMILIES: ScentFamilyItem[] = [
+  { id: 'woody-oud', name: 'Woody & Oud', nameBn: 'উডি ও উদ' },
+  { id: 'fresh-aquatic', name: 'Fresh & Aquatic', nameBn: 'ফ্রেশ ও অ্যাকুয়াটিক' },
+  { id: 'floral-amber', name: 'Floral & Amber', nameBn: 'ফ্লোরাল ও অ্যাম্বার' },
+  { id: 'spicy-oriental', name: 'Spicy Oriental', nameBn: 'স্পাইসি ওরিয়েন্টাল' },
+  { id: 'signature-set', name: 'Signature Set', nameBn: 'সিগনেচার সেট' },
+];
+
 export const DEFAULT_CAMPAIGN: CampaignConfig = {
   id: 'eid-offer',
   slug: 'eid-offer',
@@ -1280,6 +1290,235 @@ export const DEFAULT_CAMPAIGN: CampaignConfig = {
 
 export const DEFAULT_CAMPAIGNS: CampaignConfig[] = [DEFAULT_CAMPAIGN];
 
+export const DEFAULT_POLICY_PAGES: PolicyPagesConfig = {
+  refundPolicy: {
+    eyebrow: 'Customer Care & Assurance',
+    eyebrowBn: 'কাস্টমার কেয়ার ও নিশ্চয়তা',
+    title: 'Refund & Exchange Policy',
+    titleBn: 'রিফান্ড ও এক্সচেঞ্জ নীতি',
+    subtitle:
+      'Transparent protection for transit damage, leaking flacons, or incorrect deliveries across Bangladesh.',
+    subtitleBn:
+      'সারা বাংলাদেশে ডেলিভারির সময় বোতল ক্ষতিগ্রস্ত হলে, লিক হলে বা ভুল পণ্য গেলে স্বচ্ছ সমাধান।',
+    leftCard: {
+      title: '24–48 Hour Damage & Wrong-Item Replacement',
+      titleBn: '২৪–৪৮ ঘণ্টার মধ্যে ফ্রি রিপ্লেসমেন্ট বা রিফান্ড',
+      description:
+        'If your Khushboo parcel arrives with a broken or leaking bottle, defective atomizer, or an incorrect fragrance/volume, notify us within 24–48 hours of delivery with a clear unboxing photo or short video. You will receive a complimentary replacement or a 100% full refund.',
+      descriptionBn:
+        'ডেলিভারির পর বোতল ভেঙে গেলে, লিক করলে, স্প্রে কাজ না করলে কিংবা ভুল সুবাস বা পরিমাপ পেলে ডেলিভারির ২৪–৪৮ ঘণ্টার মধ্যে আনবক্সিং ছবি বা ভিডিওসহ আমাদের জানান। কোনো অতিরিক্ত চার্জ ছাড়াই ফ্রি রিপ্লেসমেন্ট অথবা সম্পূর্ণ টাকা ফেরত দেওয়া হবে।',
+    },
+    rightCard: {
+      title: 'Hygiene & Seal Integrity Standard',
+      titleBn: 'হাইজিন ও সিল সুরক্ষা নীতি',
+      description:
+        'For strict hygiene and purity assurance, perfume and attar bottles whose outer seal has been opened, sprayed, or used cannot be returned or exchanged for a change of mind.',
+      descriptionBn:
+        'হাইজিন ও সুবাসের বিশুদ্ধতা রক্ষার স্বার্থে যেসব পারফিউম বা আতরের সিল খোলা হয়েছে, স্প্রে করা হয়েছে বা ব্যবহৃত হয়েছে—সেগুলো কেবল পছন্দের পরিবর্তনের কারণে ফেরত বা পরিবর্তনযোগ্য নয়।',
+    },
+    clauses: [
+      {
+        id: 'refund-1',
+        title: '1. Required Proof for Damage or Leakage',
+        titleBn: '১. ক্ষতিগ্রস্ত বা লিক হওয়া পণ্যের প্রমাণ',
+        body: 'Please capture a clear photo or uninterrupted unboxing video immediately upon receiving your package showing the shipping label and the bottle condition. Send this along with your Order Number (e.g., #KHB-1042) via WhatsApp or email within 48 hours.',
+        bodyBn:
+          'পার্সেল হাতে পাওয়ার পরপরই শিপিং লেবেল ও বোতলের অবস্থা স্পষ্ট দেখা যায় এমন ছবি বা আনবক্সিং ভিডিও ধারণ করুন। ডেলিভারির ৪৮ ঘণ্টার মধ্যে আপনার অর্ডার নম্বরসহ (যেমন #KHB-1042) হোয়াটসঅ্যাপ বা ইমেইলে পাঠিয়ে দিন।',
+      },
+      {
+        id: 'refund-2',
+        title: '2. Refund Processing Timeline',
+        titleBn: '২. রিফান্ড প্রসেসিং সময়সীমা',
+        body: 'Approved replacements are dispatched within 1 business day at zero extra delivery cost. If you opt for a refund instead, the full invoice amount (in BDT ৳) is transferred via bKash, Nagad, or bank transfer within 2–3 business days after verification.',
+        bodyBn:
+          'রিপ্লেসমেন্ট অনুমোদিত হলে ১ কার্যদিবসের মধ্যে কোনো ডেলিভারি চার্জ ছাড়াই নতুন পণ্য পাঠানো হয়। আর টাকা ফেরত নিতে চাইলে যাচাই শেষে ২–৩ কার্যদিবসের মধ্যে বিকাশ, নগদ বা ব্যাংক ট্রান্সফারের মাধ্যমে সম্পূর্ণ মূল্য (৳) পরিশোধ করা হয়।',
+      },
+    ],
+    ctaTitle: 'Need to submit a return or exchange claim?',
+    ctaTitleBn: 'রিফান্ড বা রিপ্লেসমেন্টের জন্য আবেদন করতে চান?',
+    ctaSubtitle:
+      'Message our official WhatsApp or email with your Order ID for priority assistance.',
+    ctaSubtitleBn:
+      'দ্রুত সহায়তার জন্য আপনার অর্ডার আইডিসহ হোয়াটসঅ্যাপ অথবা ইমেইলে যোগাযোগ করুন।',
+  },
+  privacyPolicy: {
+    eyebrow: 'Trust & Data Stewardship',
+    eyebrowBn: 'তথ্যের সুরক্ষা ও গোপনীয়তা',
+    title: 'Privacy Policy',
+    titleBn: 'গোপনীয়তা নীতি',
+    subtitle:
+      'How Khushboo safeguards your contact and delivery details strictly for order fulfillment and official invoicing.',
+    subtitleBn:
+      'অর্ডার প্রসেসিং এবং অফিসিয়াল ইনভয়েসের জন্য আপনার তথ্য কীভাবে নিরাপদে সংরক্ষণ করা হয়।',
+    cards: [
+      {
+        title: 'Purpose-Limited Data',
+        titleBn: 'শুধুমাত্র অর্ডারের জন্য তথ্য',
+        description:
+          'We collect only your Name, Phone Number, Delivery Address, and optional Email to process Cash on Delivery orders, issue invoices, and coordinate delivery.',
+        descriptionBn:
+          'ক্যাশ অন ডেলিভারি অর্ডার নিশ্চিত করা, অফিসিয়াল ইনভয়েস তৈরি ও ডেলিভারি সমন্বয়ের জন্য কেবল আপনার নাম, মোবাইল নম্বর, ঠিকানা ও ঐচ্ছিক ইমেইল সংগ্রহ করা হয়।',
+      },
+      {
+        title: 'Zero Third-Party Selling',
+        titleBn: 'তৃতীয় পক্ষের কাছে বিক্রি নয়',
+        description:
+          'Khushboo never sells, rents, or trades customer contact details or order histories to external marketing agencies or data brokers.',
+        descriptionBn:
+          'খুশবু কখনোই কোনো মার্কেটিং সংস্থা বা তৃতীয় পক্ষের কাছে গ্রাহকের ব্যক্তিগত তথ্য বিক্রি, ভাড়া বা বিনিময় করে না।',
+      },
+      {
+        title: 'Order & Invoice Access',
+        titleBn: 'অর্ডার ও ইনভয়েস সংরক্ষণ',
+        description:
+          'Signed-in customers can view their past orders, saved delivery addresses, and downloadable invoices anytime from their Profile.',
+        descriptionBn:
+          'লগইন করা গ্রাহকরা তাদের প্রোফাইল থেকে যেকোনো সময় পূর্ববর্তী অর্ডার, সংরক্ষিত ঠিকানা ও অফিসিয়াল ইনভয়েস দেখতে পারবেন।',
+      },
+    ],
+    clauses: [
+      {
+        id: 'privacy-1',
+        title: '1. Information We Collect',
+        titleBn: '১. আমরা যে তথ্যগুলো সংগ্রহ করি',
+        body: 'When you place an order, create a Khushboo account, or submit a support message, we collect your Full Name, Phone Number, Delivery Street Address & City/District, and Email Address. Passwords are stored using cryptographic salted hashing and are never stored in plain text.',
+        bodyBn:
+          'অর্ডার করার সময়, অ্যাকাউন্ট তৈরি করলে বা সাপোর্ট মেসেজ পাঠালে আপনার নাম, ফোন নম্বর, ডেলিভারি ঠিকানা ও জেলা এবং ইমেইল সংগ্রহ করা হয়। অ্যাকাউন্টের পাসওয়ার্ড শক্তিশালী এনক্রিপশনের মাধ্যমে সুরক্ষিত থাকে।',
+      },
+      {
+        id: 'privacy-2',
+        title: '2. How Your Information Is Used',
+        titleBn: '২. তথ্যের ব্যবহার',
+        body: 'Your details are used strictly to verify Cash on Delivery (COD) orders, generate your official Khushboo tax/retail invoice (#INV-KHB-...), share essential parcel handoff information with our delivery riders or nationwide courier partner, and send order status updates.',
+        bodyBn:
+          'আপনার তথ্য শুধুমাত্র ক্যাশ অন ডেলিভারি (COD) অর্ডার যাচাই, অফিসিয়াল ইনভয়েস তৈরি, কুরিয়ারের মাধ্যমে আপনার ঠিকানায় পার্সেল পৌঁছানো এবং ডেলিভারি আপডেট জানানোর কাজে ব্যবহৃত হয়।',
+      },
+      {
+        id: 'privacy-3',
+        title: '3. Data Removal & Privacy Inquiries',
+        titleBn: '৩. তথ্য সংশোধন বা মুছে ফেলার অনুরোধ',
+        body: 'You may request updates or deletion of your saved account information anytime by emailing our support address or reaching us on WhatsApp.',
+        bodyBn:
+          'আপনার সংরক্ষিত তথ্য সংশোধন বা মুছে ফেলার জন্য যেকোনো সময় আমাদের অফিসিয়াল ইমেইলে অথবা হোয়াটসঅ্যাপ নম্বরে যোগাযোগ করতে পারেন।',
+      },
+    ],
+  },
+  termsConditions: {
+    eyebrow: 'Storefront Guidelines',
+    eyebrowBn: 'স্টোরফ্রন্ট নির্দেশিকা',
+    title: 'Terms & Conditions',
+    titleBn: 'শর্তাবলী',
+    subtitle:
+      'Cash on Delivery verification, nationwide courier timelines, pure oil authenticity, and pricing in BDT (৳).',
+    subtitleBn:
+      'ক্যাশ অন ডেলিভারি যাচাই, ডেলিভারি সময়সীমা, খাঁটি সুবাসের নিশ্চয়তা এবং টাকা (৳) মূল্য নির্ধারণ।',
+    cards: [
+      {
+        title: 'Nationwide Delivery Window',
+        titleBn: 'সারাদেশে ডেলিভারি সময়সীমা',
+        description:
+          '1–2 business days inside Dhaka and 2–4 business days outside Dhaka. Complimentary delivery applies automatically on qualifying orders.',
+        descriptionBn:
+          'ঢাকার ভেতরে ১–২ কার্যদিবস এবং ঢাকার বাইরে ২–৪ কার্যদিবস। নির্ধারিত পরিমাণের অর্ডারে ফ্রি ডেলিভারি প্রযোজ্য।',
+      },
+      {
+        title: '100% Pure Oils & Authenticity',
+        titleBn: '১০০% খাঁটি সুবাসের নিশ্চয়তা',
+        description:
+          'Every Eau de Parfum, concentrated perfume oil, and royal attar is guaranteed 100% authentic, alcohol-free where specified, and sourced from trusted houses.',
+        descriptionBn:
+          'খুশবুর প্রতিটি পারফিউম ও রয়্যাল আতর ১০০% খাঁটি ও প্রিমিয়াম মানের; আতর কালেকশন সম্পূর্ণ অ্যালকোহল-মুক্ত।',
+      },
+      {
+        title: 'Transparent BDT (৳) Pricing',
+        titleBn: 'টাকা (৳) মূল্য ও ক্যাশ অন ডেলিভারি',
+        description:
+          'All bottle variant prices are listed clearly in Bangladeshi Taka (BDT ৳) with no hidden charges at doorstep delivery.',
+        descriptionBn:
+          'প্রতিটি ভ্যারিয়েন্টের মূল্য বাংলাদেশী টাকা (BDT ৳)-এ স্পষ্টভাবে উল্লেখ থাকে; কোনো গোপন চার্জ নেই।',
+      },
+    ],
+    clauses: [
+      {
+        id: 'terms-1',
+        title: '1. Cash on Delivery (COD) Verification',
+        titleBn: '১. ক্যাশ অন ডেলিভারি (COD) অর্ডার যাচাই',
+        body: 'Khushboo offers nationwide Cash on Delivery (as well as bKash and Nagad options). To avoid failed deliveries, our support team may place a brief confirmation call or SMS/WhatsApp check to verify your phone number and address before dispatching high-value or outside-Dhaka parcels.',
+        bodyBn:
+          'খুশবু সারাদেশে ক্যাশ অন ডেলিভারি (এবং বিকাশ/নগদ) সুবিধা প্রদান করে। সঠিক ডেলিভারি নিশ্চিত করতে ঢাকার বাইরের বা বড় অর্ডারের ক্ষেত্রে ডিসপ্যাচের আগে ফোনে বা হোয়াটসঅ্যাপে সংক্ষিপ্ত যাচাই করা হতে পারে।',
+      },
+      {
+        id: 'terms-2',
+        title: '2. Delivery Timelines Across Bangladesh',
+        titleBn: '২. ডেলিভারি সময়সীমা',
+        body: 'Confirmed orders are typically dispatched the same day or next morning. Estimated arrival is 1–2 working days within Dhaka Metropolitan areas and 2–4 working days across all other districts of Bangladesh. National holidays or severe weather may slightly extend courier transit.',
+        bodyBn:
+          'নিশ্চিতকৃত অর্ডার সাধারণত একই দিন বা পরদিন সকালে ডিসপ্যাচ করা হয়। ঢাকার মধ্যে ১–২ কর্মদিবস এবং সারাদেশের অন্যান্য জেলায় ২–৪ কর্মদিবসের মধ্যে ডেলিভারি সম্পন্ন হয়।',
+      },
+      {
+        id: 'terms-3',
+        title: '3. Authenticity & Product Representation',
+        titleBn: '৩. পণ্যের গুণগত মান ও মূল্য',
+        body: 'All Khushboo creations and attars are crafted from pure fragrance oils and audited batches. Prices displayed in BDT (৳) reflect current bottle stock and active promotional discounts, which are locked cleanly at the moment your order is confirmed.',
+        bodyBn:
+          'খুশবুর সব সুবাস আসল পারফিউম অয়েল ও নির্ধারিত মানদণ্ড অনুযায়ী প্রস্তুতকৃত। অর্ডার কনফার্ম করার মুহূর্তের মূল্য (BDT ৳) ও অফার আপনার ইনভয়েসে স্থায়ীভাবে প্রযোজ্য থাকে।',
+      },
+    ],
+  },
+  helpContact: {
+    eyebrow: 'Fragrance Concierge & Studio',
+    eyebrowBn: 'কাস্টমার সাপোর্ট ও স্টুডিও',
+    title: 'Help & Contact',
+    titleBn: 'সহায়তা ও যোগাযোগ',
+    subtitle:
+      'Reach our Dhaka fragrance studio directly for scent recommendations, order assistance, or batch inquiries.',
+    subtitleBn:
+      'সুবাস পরামর্শ, অর্ডার সহায়তা বা যেকোনো প্রশ্নের জন্য সরাসরি আমাদের ঢাকা স্টুডিওতে যোগাযোগ করুন।',
+    studioKicker: 'Official Customer Support',
+    studioKickerBn: 'অফিসিয়াল কাস্টমার সাপোর্ট',
+    studioHeading: 'Khushboo Fragrance Studio',
+    studioHeadingBn: 'খুশবু ফ্র্যাগ্রেন্স স্টুডিও',
+    studioIntro:
+      'Need help selecting a signature attar, tracking your parcel, or resolving a delivery concern? Reach us directly below.',
+    studioIntroBn:
+      'সঠিক আতর বা পারফিউম বাছাই, অর্ডার ট্র্যাকিং বা ডেলিভারি সংক্রান্ত যেকোনো সহায়তার জন্য সরাসরি যোগাযোগ করুন।',
+    address: 'House-39 Natun Bharalia, Keraniganj, Dhaka - 1312',
+    email: 'khushboo001perfume@gmail.com',
+    phone: '01410040796',
+    businessHours: 'Sat – Thu: 10:00 AM – 10:00 PM (BST)',
+    businessHoursBn: 'শনি – বৃহস্পতি: সকাল ১০:০০টা – রাত ১০:০০টা',
+    faqs: [
+      {
+        id: 'faq-1',
+        question: 'How long does Cash on Delivery take across Bangladesh?',
+        questionBn: 'সারাদেশে ক্যাশ অন ডেলিভারি পৌঁছাতে কত সময় লাগে?',
+        answer:
+          'Inside Dhaka orders arrive within 1–2 business days, while outside Dhaka parcels are delivered across all 64 districts within 2–4 business days.',
+        answerBn:
+          'ঢাকার ভেতরে ১–২ কার্যদিবসের মধ্যে এবং ঢাকার বাইরে সারাদেশের ৬৪ জেলায় ২–৪ কার্যদিবসের মধ্যে পার্সেল পৌঁছে দেওয়া হয়।',
+      },
+      {
+        id: 'faq-2',
+        question: 'Are Khushboo Royal Attars alcohol-free and long-lasting?',
+        questionBn: 'খুশবুর রয়্যাল আতর কি অ্যালকোহল-মুক্ত এবং দীর্ঘস্থায়ী?',
+        answer:
+          'Yes. Our concentrated attar oils are 100% alcohol-free and formulated to last 12–24 hours on fabric and skin.',
+        answerBn:
+          'হ্যাঁ, আমাদের প্রতিটি রয়্যাল আতর ১০০% অ্যালকোহল-মুক্ত খাঁটি পারফিউম অয়েল এবং পোশাক ও ত্বকে ১২–২৪ ঘণ্টা পর্যন্ত স্থায়ী হয়।',
+      },
+      {
+        id: 'faq-3',
+        question: 'Can I request a personalized fragrance recommendation?',
+        questionBn: 'আমি কি আমার পছন্দ অনুযায়ী সুবাসের পরামর্শ নিতে পারি?',
+        answer:
+          'Absolutely. Message our Fragrance Concierge on WhatsApp or use the inquiry form with notes you enjoy (oud, floral, fresh, sweet) and we will suggest the best matches.',
+        answerBn:
+          'অবশ্যই! আপনার পছন্দের নোটস (উদ, ফ্লোরাল, ফ্রেশ বা মিষ্টি সুবাস) জানিয়ে হোয়াটসঅ্যাপ বা সাপোর্ট ফর্মে মেসেজ দিন—আমাদের টিম আপনাকে সেরা সুবাসটি বাছাই করতে সাহায্য করবে।',
+      },
+    ],
+  },
+};
+
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   whatsappNumber: '01410040796',
   insideDhakaDeliveryFee: 60,
@@ -1291,6 +1530,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   phoneDisplay: '01410040796',
   slogan: 'Scents That Defines Your Presence.',
   sloganBn: 'সুবাস যা আপনার উপস্থিতিকে সংজ্ঞায়িত করে।',
+  facebookUrl: 'https://facebook.com/khushboobd',
+  instagramUrl: 'https://instagram.com/khushboobd',
+  tiktokUrl: 'https://tiktok.com/@khushboobd',
+  policyPages: DEFAULT_POLICY_PAGES,
   metaPixelId: '',
   metaCapiAccessToken: '',
   metaTestEventCode: '',

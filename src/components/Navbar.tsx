@@ -1,11 +1,15 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  ChevronDown,
+  FileText,
   Heart,
+  LogOut,
   Megaphone,
   Menu,
   Package,
   Search,
   ShoppingCart,
+  Sparkles,
   User,
   X,
 } from 'lucide-react';
@@ -38,6 +42,7 @@ interface NavbarProps {
   onOpenCart: () => void;
   onOpenAuth: (mode?: 'login' | 'register') => void;
   onOpenTrackOrder: () => void;
+  onLogout?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -58,70 +63,99 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenCart,
   onOpenAuth,
   onOpenTrackOrder,
+  onLogout,
 }) => {
   const t = COPY[lang];
-  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [whatsNewActive, setWhatsNewActive] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [mobileAccordion, setMobileAccordion] = useState<string>('collections');
+  const headerRef = useRef<HTMLElement | null>(null);
 
   const activeCampaigns = campaigns.filter((c) => c.enabled);
 
+  const [routePath, routeSearch = ''] = currentPath.split('?');
+  const shopParams = new URLSearchParams(routeSearch);
+  const isShopRoute = routePath === '/shop';
+  const shopFilter = shopParams.get('filter') || '';
+  const shopCategory = shopParams.get('category') || '';
+  const shopCampaign = shopParams.get('campaign') || '';
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setUserMenuOpen(false);
+        setMobileMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, []);
+
   const scrollToSection = (sectionId: string) => {
     setMobileMenuOpen(false);
-    if (currentPath !== '/') {
+    setUserMenuOpen(false);
+    if (routePath !== '/') {
       onNavigate('/');
       window.setTimeout(() => {
         document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 120);
+      }, 140);
       return;
     }
     document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const handleWhatsNewClick = () => {
-    setWhatsNewActive(true);
+    setMobileMenuOpen(false);
+    setUserMenuOpen(false);
     onSelectCategory('all');
-    scrollToSection('new-arrivals');
+    onNavigate('/shop?filter=new');
   };
 
   const handleCategoryClick = (cat: 'all' | ProductCategory) => {
-    setWhatsNewActive(false);
+    setMobileMenuOpen(false);
+    setUserMenuOpen(false);
     onSelectCategory(cat);
-    scrollToSection('all-fragrances');
+    onNavigate(cat === 'all' ? '/shop' : `/shop?category=${encodeURIComponent(cat)}`);
   };
 
   const handleSearchInput = (value: string) => {
     onSearchChange(value);
-    if (value.trim()) {
-      if (currentPath !== '/') {
-        onNavigate('/');
-      }
-      window.setTimeout(() => {
-        document.getElementById('all-fragrances')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }, 80);
+    if (value.trim() && !isShopRoute) {
+      onNavigate('/shop');
     }
   };
 
   const handleCampaignClick = (slug: string) => {
     setMobileMenuOpen(false);
-    setWhatsNewActive(false);
-    onNavigate(`/campaign/${slug}`);
+    setUserMenuOpen(false);
+    onNavigate(`/shop?campaign=${encodeURIComponent(slug)}`);
   };
 
-  const searchPlaceholder =
-    lang === 'en' ? 'Search perfumes, attar, gift sets.' : 'পারফিউম, আতর, গিফট সেট খুঁজুন।';
+  const userInitial = user?.name?.trim()?.charAt(0)?.toUpperCase() || 'K';
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-white border-b border-neutral-200 w-full max-w-full">
-        {/* TOP ROW: Logo Left · Search + EN/বাংলা + Cart + Wishlist + Track Order + Sign In/Sign Up Right */}
-        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 py-2.5 md:py-3.5 flex items-center justify-between gap-2 md:gap-4">
-          {/* Left: Custom Khushboo Logo SVG */}
+      <header
+        ref={headerRef}
+        className="sticky top-0 z-40 bg-white border-b border-neutral-200 w-full max-w-full"
+      >
+        {/* TOP ROW: Logo ONLY (Left) | Search + EN/বাংলা + Cart + Auth (Right) */}
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-3">
+          {/* Left: ONLY <KhushbooLogo /> */}
           <a
             href="/"
             onClick={(e) => {
               e.preventDefault();
-              setWhatsNewActive(false);
+              setUserMenuOpen(false);
               if (currentPath !== '/') {
                 onNavigate('/');
               } else {
@@ -132,40 +166,40 @@ export const Navbar: React.FC<NavbarProps> = ({
             aria-label={t.brand}
           >
             <KhushbooLogo
-              className="h-9 sm:h-10 md:h-11 lg:h-12 w-auto text-[#212121] transition-opacity duration-200 group-hover:opacity-80"
+              className="h-10 sm:h-11 w-auto text-[#212121] transition-opacity duration-200 group-hover:opacity-80"
               label={t.brand}
             />
           </a>
 
           {/* Desktop Right Group (md+) */}
-          <div className="hidden md:flex items-center gap-2.5 lg:gap-3 shrink-0">
+          <div className="hidden md:flex items-center gap-3 shrink-0">
             {/* 1. Rounded Search Input Pill */}
-            <div className="relative w-52 lg:w-72 xl:w-80">
+            <div className="relative w-64 lg:w-80">
               <Search
-                className="w-4 h-4 text-neutral-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-4 h-4 text-[#1A1A1A]/45 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => handleSearchInput(e.target.value)}
-                placeholder={searchPlaceholder}
-                aria-label={searchPlaceholder}
-                className="w-full rounded-full border border-neutral-200 bg-white pl-10 pr-8 py-2 text-sm text-[#121212] placeholder:text-neutral-400 focus:outline-none focus:border-[#0D2B22] transition-colors"
+                placeholder={t.searchPlaceholder}
+                aria-label={t.searchPlaceholder}
+                className="w-full h-[38px] rounded-full border border-neutral-200 bg-[#FAFAFA] focus:bg-white pl-10 pr-8 text-[13px] text-[#1A1A1A] placeholder:text-[#1A1A1A]/45 focus:outline-none focus:border-[#1A1A1A]/40 transition-colors"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => onSearchChange('')}
                   aria-label="Clear search"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-[#121212] cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-[#1A1A1A] cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
 
-            {/* 2. Language Toggle Pill (EN / বাংলা) */}
+            {/* 2. Language Toggle Pill */}
             <div
               className="inline-flex items-center rounded-full border border-neutral-200 bg-white p-0.5 shrink-0"
               role="group"
@@ -174,8 +208,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={() => onToggleLang('en')}
-                className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                  lang === 'en' ? 'bg-[#161514] text-white' : 'text-neutral-600 hover:text-[#121212]'
+                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                  lang === 'en' ? 'bg-[#161514] text-white' : 'text-[#1A1A1A]/65 hover:text-[#1A1A1A]'
                 }`}
               >
                 EN
@@ -184,90 +218,142 @@ export const Navbar: React.FC<NavbarProps> = ({
                 type="button"
                 lang="bn"
                 onClick={() => onToggleLang('bn')}
-                className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                  lang === 'bn' ? 'bg-[#161514] text-white' : 'text-neutral-600 hover:text-[#121212]'
+                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                  lang === 'bn' ? 'bg-[#161514] text-white' : 'text-[#1A1A1A]/65 hover:text-[#1A1A1A]'
                 }`}
               >
                 বাংলা
               </button>
             </div>
 
-            {/* 3. Cart Pill Button */}
+            {/* 3. Cart Pill Button (count badge rendered only when > 0) */}
             <button
               type="button"
               onClick={onOpenCart}
               aria-label={t.yourBag}
-              className="inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-white hover:bg-neutral-50 px-4 py-2 text-sm font-medium text-[#121212] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-[38px] inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-white hover:bg-neutral-50 px-4 text-[13px] font-medium text-[#1A1A1A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <ShoppingCart className="w-4 h-4 text-[#121212]" />
-              <span>{lang === 'en' ? 'Cart' : 'ব্যাগ'}</span>
+              <ShoppingCart className="w-4 h-4 text-[#1A1A1A]" />
+              <span>{lang === 'en' ? 'Cart' : 'কার্ট'}</span>
               {cartCount > 0 && (
-                <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#161514] text-white text-[10px] font-semibold flex items-center justify-center tabular-nums">
+                <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[#7A8B6E] text-white text-[11px] font-semibold flex items-center justify-center tabular-nums">
                   {cartCount}
                 </span>
               )}
             </button>
 
-            {/* 4. Wishlist Heart Icon & Track Order Link */}
-            <button
-              type="button"
-              onClick={onOpenWishlist}
-              aria-label={t.yourWishlist}
-              title={t.yourWishlist}
-              className="relative w-9 h-9 rounded-full border border-neutral-200 bg-white hover:bg-neutral-50 flex items-center justify-center text-[#121212] transition-colors shrink-0 cursor-pointer"
-            >
-              <Heart className="w-4 h-4" />
-              {wishlistCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[#0D2B22] text-white text-[10px] font-semibold flex items-center justify-center tabular-nums">
-                  {wishlistCount}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenTrackOrder}
-              className="hidden xl:inline-flex items-center px-1.5 py-1.5 text-sm font-medium text-neutral-700 hover:text-[#121212] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-            >
-              {t.trackOrder}
-            </button>
-
-            {/* 5. Account Controls: Sign In + Sign Up (logged out) OR My Profile (logged in) */}
+            {/* 4. Account Buttons: Sign In link + dark pill Sign Up OR My Profile dropdown */}
             {user ? (
-              <button
-                type="button"
-                onClick={() => onNavigate('/profile')}
-                className={`inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  currentPath === '/profile'
-                    ? 'bg-[#0D2B22] text-[#EAD8C8] ring-1 ring-[#C8A464]'
-                    : 'bg-[#161514] hover:bg-[#0D2B22] text-white'
-                }`}
-              >
-                <User className="w-3.5 h-3.5" />
-                <span>{lang === 'en' ? 'My Profile' : 'আমার প্রোফাইল'}</span>
-              </button>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setUserMenuOpen((v) => !v)}
+                  className="h-[38px] inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-white hover:bg-neutral-50 pl-1.5 pr-3 text-[13px] font-medium text-[#1A1A1A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <span className="w-6.5 h-6.5 rounded-full bg-[#161514] text-[#FAF9F6] text-xs font-semibold flex items-center justify-center">
+                    {userInitial}
+                  </span>
+                  <span className="max-w-[100px] truncate">
+                    {lang === 'en' ? 'My Profile' : user.name.split(' ')[0]}
+                  </span>
+                  <ChevronDown className="w-3.5 h-3.5 text-[#1A1A1A]/60" />
+                </button>
+
+                {userMenuOpen && (
+                  <div className="absolute right-0 top-full mt-2 w-60 rounded-xl bg-white border border-neutral-200 shadow-[0_18px_40px_rgba(26,26,26,0.12)] py-2 z-50">
+                    <div className="px-4 py-2 border-b border-neutral-100">
+                      <p className="text-xs font-semibold text-[#1A1A1A] truncate">{user.name}</p>
+                      <p className="text-[11px] text-[#1A1A1A]/55 truncate">{user.email}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        onNavigate('/profile');
+                      }}
+                      className="w-full text-left px-4 py-2.5 text-[13px] text-[#1A1A1A] hover:bg-[#FAF9F6] flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <User className="w-4 h-4 text-[#C8A165]" />
+                      <span>{t.manageAccount}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        onNavigate('/profile');
+                      }}
+                      className="w-full text-left px-4 py-2.5 text-[13px] text-[#1A1A1A] hover:bg-[#FAF9F6] flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <FileText className="w-4 h-4 text-[#C8A165]" />
+                      <span>{t.yourOrders}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        onOpenWishlist();
+                      }}
+                      className="w-full text-left px-4 py-2.5 text-[13px] text-[#1A1A1A] hover:bg-[#FAF9F6] flex items-center justify-between cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Heart className="w-4 h-4 text-[#C8A165]" />
+                        <span>{t.yourWishlist}</span>
+                      </span>
+                      {wishlistCount > 0 && (
+                        <span className="text-[11px] font-semibold text-[#C8A165] tabular-nums">
+                          {wishlistCount}
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        onOpenTrackOrder();
+                      }}
+                      className="w-full text-left px-4 py-2.5 text-[13px] text-[#1A1A1A] hover:bg-[#FAF9F6] flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <Package className="w-4 h-4 text-[#C8A165]" />
+                      <span>{t.trackOrder}</span>
+                    </button>
+                    {onLogout && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUserMenuOpen(false);
+                          onLogout();
+                        }}
+                        className="w-full text-left px-4 py-2.5 text-[13px] text-[#8E2424] hover:bg-[#FAF9F6] border-t border-neutral-100 mt-1 flex items-center gap-2.5 cursor-pointer"
+                      >
+                        <LogOut className="w-4 h-4" />
+                        <span>{t.logout}</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
             ) : (
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-3 shrink-0">
                 <button
                   type="button"
                   onClick={() => onOpenAuth('login')}
-                  className="px-2 py-1.5 text-sm font-medium text-[#121212]/85 hover:text-[#121212] whitespace-nowrap cursor-pointer transition-colors"
+                  className="text-[13px] font-medium text-[#1A1A1A]/85 hover:text-[#1A1A1A] whitespace-nowrap cursor-pointer transition-colors"
                 >
                   {t.signIn}
                 </button>
                 <button
                   type="button"
                   onClick={() => onOpenAuth('register')}
-                  className="bg-[#161514] hover:bg-[#0D2B22] text-white rounded-full px-5 py-2 text-sm font-medium whitespace-nowrap cursor-pointer transition-colors"
+                  className="bg-[#161514] hover:bg-[#2B1B13] text-white rounded-full h-[38px] px-5 text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors"
                 >
-                  {lang === 'en' ? 'Sign Up' : 'সাইন আপ'}
+                  {t.signUp}
                 </button>
               </div>
             )}
           </div>
 
-          {/* Mobile Compact Controls (< 768px) */}
-          <div className="flex md:hidden items-center gap-1.5 shrink-0">
+          {/* Mobile Compact Top Controls (< 768px): Lang + Cart + Hamburger */}
+          <div className="flex md:hidden items-center gap-2 shrink-0">
             <div
               className="inline-flex items-center p-0.5 rounded-full border border-neutral-200 bg-white shrink-0"
               role="group"
@@ -277,7 +363,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 type="button"
                 onClick={() => onToggleLang('en')}
                 className={`px-2 py-0.5 rounded-full text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                  lang === 'en' ? 'bg-[#161514] text-white' : 'text-neutral-600'
+                  lang === 'en' ? 'bg-[#161514] text-white' : 'text-[#1A1A1A]/65'
                 }`}
               >
                 EN
@@ -287,7 +373,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 lang="bn"
                 onClick={() => onToggleLang('bn')}
                 className={`px-2 py-0.5 rounded-full text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                  lang === 'bn' ? 'bg-[#161514] text-white' : 'text-neutral-600'
+                  lang === 'bn' ? 'bg-[#161514] text-white' : 'text-[#1A1A1A]/65'
                 }`}
               >
                 বাংলা
@@ -296,22 +382,13 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             <button
               type="button"
-              onClick={() => setMobileSearchOpen((v) => !v)}
-              aria-label="Toggle search"
-              className="w-8 h-8 rounded-full flex items-center justify-center text-[#121212] hover:bg-neutral-100 transition-colors cursor-pointer shrink-0"
-            >
-              {mobileSearchOpen ? <X className="w-[17px] h-[17px]" /> : <Search className="w-[17px] h-[17px]" />}
-            </button>
-
-            <button
-              type="button"
               onClick={onOpenCart}
               aria-label={t.yourBag}
-              className="relative w-8 h-8 rounded-full flex items-center justify-center text-[#121212] hover:bg-neutral-100 transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-2.5 py-1 text-xs font-medium text-[#1A1A1A] cursor-pointer shrink-0"
             >
-              <ShoppingCart className="w-[17px] h-[17px]" />
+              <ShoppingCart className="w-3.5 h-3.5" />
               {cartCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#161514] text-white text-[9.5px] font-semibold flex items-center justify-center tabular-nums">
+                <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#7A8B6E] text-white text-[10px] font-semibold flex items-center justify-center tabular-nums">
                   {cartCount}
                 </span>
               )}
@@ -321,43 +398,72 @@ export const Navbar: React.FC<NavbarProps> = ({
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open menu"
-              className="w-8 h-8 rounded-full flex items-center justify-center text-[#121212] hover:bg-neutral-100 transition-colors cursor-pointer shrink-0"
+              className="w-9 h-9 rounded-full border border-neutral-200 flex items-center justify-center text-[#1A1A1A] hover:bg-[#FAF9F6] transition-colors cursor-pointer shrink-0"
             >
-              <Menu className="w-[18px] h-[18px]" />
+              <Menu className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* BOTTOM NAVIGATION ROW (Desktop md+): What's New + Dynamic Categories + Active Campaign Badges */}
+        {/* Mobile Full-Width Search Row (< 768px) */}
+        <div className="md:hidden px-4 pb-2.5 bg-white">
+          <div className="relative w-full">
+            <Search
+              className="w-4 h-4 text-[#1A1A1A]/40 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => handleSearchInput(e.target.value)}
+              placeholder={t.searchPlaceholder}
+              aria-label={t.searchPlaceholder}
+              className="w-full h-9 pl-9 pr-9 rounded-full bg-[#FAFAFA] border border-neutral-200 text-xs text-[#1A1A1A] placeholder:text-[#1A1A1A]/45 focus:outline-none focus:border-[#1A1A1A]/40"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => onSearchChange('')}
+                aria-label="Clear search"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-[#1A1A1A] cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* BOTTOM NAVIGATION ROW (Desktop md+): Left-aligned What's New + Dynamic Categories + Active Campaign Pills */}
         <div className="hidden md:block border-t border-neutral-100 bg-white">
           <nav
             aria-label="Primary Collections"
-            className="max-w-7xl mx-auto px-6 py-2.5 flex items-center gap-7 overflow-x-auto no-scrollbar"
+            className="max-w-[1600px] mx-auto px-4 sm:px-8 py-2.5 flex items-center gap-6 overflow-x-auto no-scrollbar"
           >
             <button
               type="button"
               onClick={handleWhatsNewClick}
-              className={`whitespace-nowrap shrink-0 text-[15px] font-medium py-0.5 border-b-2 transition-colors cursor-pointer ${
-                currentPath === '/' && whatsNewActive
-                  ? 'text-[#121212] border-[#121212]'
-                  : 'text-neutral-700 border-transparent hover:text-[#121212]'
+              className={`whitespace-nowrap shrink-0 text-[13.5px] font-medium transition-colors cursor-pointer py-1 ${
+                isShopRoute && shopFilter === 'new'
+                  ? 'text-[#1A1A1A] underline underline-offset-8 decoration-2'
+                  : 'text-[#1A1A1A]/80 hover:text-[#1A1A1A]'
               }`}
             >
-              {lang === 'en' ? "What's New" : 'নতুন এসেছে'}
+              {t.navWhatsNew}
             </button>
 
             {categories.map((cat) => {
               const label = lang === 'en' ? cat.label : cat.labelBn || cat.label;
-              const isActive = currentPath === '/' && !whatsNewActive && activeCategory === cat.id;
+              const isActive =
+                isShopRoute && !shopFilter && !shopCampaign && shopCategory === cat.id;
               return (
                 <button
                   key={cat.id}
                   type="button"
                   onClick={() => handleCategoryClick(cat.id)}
-                  className={`whitespace-nowrap shrink-0 text-[15px] font-medium py-0.5 border-b-2 transition-colors cursor-pointer ${
+                  className={`whitespace-nowrap shrink-0 text-[13.5px] font-medium transition-colors cursor-pointer py-1 ${
                     isActive
-                      ? 'text-[#121212] border-[#121212]'
-                      : 'text-neutral-700 border-transparent hover:text-[#121212]'
+                      ? 'text-[#1A1A1A] underline underline-offset-8 decoration-2'
+                      : 'text-[#1A1A1A]/80 hover:text-[#1A1A1A]'
                   }`}
                 >
                   {label}
@@ -365,11 +471,12 @@ export const Navbar: React.FC<NavbarProps> = ({
               );
             })}
 
-            {/* Active Campaign Espresso Pills with Gold CAMPAIGN Inner Badge */}
+            {/* Active Campaigns Immediately Next to Last Category (Left-Aligned Together) */}
             {activeCampaigns.map((camp) => {
               const isCurrent =
-                currentPath === `/campaign/${camp.slug}` ||
-                (currentPath === '/campaign' && camp.slug === activeCampaigns[0]?.slug);
+                (isShopRoute && shopCampaign === camp.slug) ||
+                routePath === `/campaign/${camp.slug}` ||
+                (routePath === '/campaign' && camp.slug === activeCampaigns[0]?.slug);
               const campLabel =
                 lang === 'en'
                   ? camp.navLabel || camp.title
@@ -379,12 +486,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                   key={camp.id || camp.slug}
                   type="button"
                   onClick={() => handleCampaignClick(camp.slug)}
-                  className={`bg-[#3B2618] hover:bg-[#2a1b11] text-white rounded-lg px-3 py-1.5 flex items-center gap-2 shrink-0 whitespace-nowrap text-sm font-medium transition-all cursor-pointer ${
+                  className={`bg-[#3B2618] hover:bg-[#2B1B13] text-white rounded-lg px-3 py-1.5 flex items-center gap-2 shrink-0 whitespace-nowrap text-xs font-medium transition-all cursor-pointer ${
                     isCurrent ? 'ring-2 ring-[#E6C280] ring-offset-1' : ''
                   }`}
                 >
-                  <span className="bg-[#E6C280] text-[#2A1A10] text-[10px] font-bold px-1.5 py-0.5 rounded inline-flex items-center gap-1 uppercase tracking-wide leading-none">
-                    <Megaphone className="w-3 h-3 shrink-0" />
+                  <span className="bg-[#E6C280] text-[#1A1A1A] text-[9.5px] font-bold px-1.5 py-0.5 rounded inline-flex items-center gap-1 uppercase tracking-wide leading-none">
+                    <Megaphone className="w-2.5 h-2.5 shrink-0" />
                     <span>{lang === 'en' ? 'CAMPAIGN' : 'ক্যাম্পেইন'}</span>
                   </span>
                   <span>{campLabel}</span>
@@ -393,37 +500,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             })}
           </nav>
         </div>
-
-        {/* Expandable Mobile Search Bar Dropdown */}
-        {mobileSearchOpen && (
-          <div className="md:hidden px-3 pb-3 pt-1 bg-white border-t border-neutral-100">
-            <div className="relative w-full">
-              <Search
-                className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                autoFocus
-                value={searchQuery}
-                onChange={(e) => handleSearchInput(e.target.value)}
-                placeholder={searchPlaceholder}
-                aria-label={searchPlaceholder}
-                className="w-full h-10 pl-9 pr-9 rounded-full bg-neutral-50 border border-neutral-200 text-sm text-[#121212] placeholder:text-neutral-400 focus:outline-none focus:border-[#0D2B22]"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => onSearchChange('')}
-                  aria-label="Clear search"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-[#121212] cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-          </div>
-        )}
       </header>
 
       {/* Slide-Over Mobile Navigation Drawer */}
@@ -435,7 +511,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <nav
             aria-label="Mobile Navigation"
             onClick={(e) => e.stopPropagation()}
-            className="w-[82%] max-w-xs bg-white h-full flex flex-col justify-between shadow-2xl p-5 overflow-y-auto"
+            className="w-[86%] max-w-xs bg-[#FAF9F6] h-full flex flex-col justify-between shadow-2xl p-5 overflow-y-auto"
           >
             <div>
               <div className="flex items-center justify-between pb-4 border-b border-neutral-200">
@@ -444,7 +520,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
                   aria-label="Close menu"
-                  className="w-8 h-8 rounded-full hover:bg-[#F5EFE6] flex items-center justify-center cursor-pointer"
+                  className="w-8 h-8 rounded-full hover:bg-white flex items-center justify-center cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -462,10 +538,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                         key={camp.id || camp.slug}
                         type="button"
                         onClick={() => handleCampaignClick(camp.slug)}
-                        className="w-full bg-[#3B2618] hover:bg-[#2a1b11] text-white rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-sm font-medium cursor-pointer"
+                        className="w-full bg-[#3B2618] text-white rounded-lg px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-medium cursor-pointer"
                       >
                         <span className="inline-flex items-center gap-2 min-w-0">
-                          <span className="bg-[#E6C280] text-[#2A1A10] text-[9.5px] font-bold px-1.5 py-0.5 rounded inline-flex items-center gap-1 uppercase shrink-0">
+                          <span className="bg-[#E6C280] text-[#1A1A1A] text-[9.5px] font-bold px-1.5 py-0.5 rounded inline-flex items-center gap-1 uppercase shrink-0">
                             <Megaphone className="w-2.5 h-2.5" />
                             <span>{lang === 'en' ? 'CAMPAIGN' : 'ক্যাম্পেইন'}</span>
                           </span>
@@ -477,62 +553,127 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </div>
               )}
 
-              <p className="text-[11px] uppercase tracking-[0.16em] text-neutral-500 font-semibold mt-5 mb-2.5">
-                {lang === 'en' ? 'Collections' : 'কালেকশন'}
-              </p>
-              <div className="space-y-1">
+              {/* Accordion 1: Collections */}
+              <div className="mt-5 border-b border-neutral-200 pb-3">
                 <button
                   type="button"
-                  onClick={handleWhatsNewClick}
-                  className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
-                    currentPath === '/' && whatsNewActive
-                      ? 'bg-[#0D2B22] text-white'
-                      : 'text-[#121212] hover:bg-[#F5EFE6]'
-                  }`}
+                  onClick={() =>
+                    setMobileAccordion((prev) => (prev === 'collections' ? '' : 'collections'))
+                  }
+                  className="w-full flex items-center justify-between py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#1A1A1A]/75 cursor-pointer"
                 >
-                  {lang === 'en' ? "What's New" : 'নতুন এসেছে'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleCategoryClick('all')}
-                  className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
-                    currentPath === '/' && !whatsNewActive && activeCategory === 'all'
-                      ? 'bg-[#0D2B22] text-white'
-                      : 'text-[#121212] hover:bg-[#F5EFE6]'
-                  }`}
-                >
-                  {t.navAll}
-                </button>
-                {categories.map((cat) => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => handleCategoryClick(cat.id)}
-                    className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
-                      currentPath === '/' && !whatsNewActive && activeCategory === cat.id
-                        ? 'bg-[#0D2B22] text-white'
-                        : 'text-[#121212] hover:bg-[#F5EFE6]'
+                  <span>{lang === 'en' ? 'Collections' : 'কালেকশন'}</span>
+                  <ChevronDown
+                    className={`w-4 h-4 transition-transform ${
+                      mobileAccordion === 'collections' ? 'rotate-180' : ''
                     }`}
-                  >
-                    {lang === 'en' ? cat.label : cat.labelBn || cat.label}
-                  </button>
-                ))}
+                  />
+                </button>
+
+                {mobileAccordion === 'collections' && (
+                  <div className="space-y-1 mt-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleCategoryClick('all')}
+                      className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+                        isShopRoute && !shopFilter && !shopCampaign && !shopCategory
+                          ? 'bg-[#161514] text-white'
+                          : 'text-[#1A1A1A] hover:bg-white'
+                      }`}
+                    >
+                      {lang === 'en' ? 'All Products' : 'সব প্রোডাক্ট'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleWhatsNewClick}
+                      className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+                        isShopRoute && shopFilter === 'new'
+                          ? 'bg-[#161514] text-white'
+                          : 'text-[#1A1A1A] hover:bg-white'
+                      }`}
+                    >
+                      {t.navWhatsNew}
+                    </button>
+                    {categories.map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => handleCategoryClick(cat.id)}
+                        className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+                          isShopRoute && !shopFilter && !shopCampaign && shopCategory === cat.id
+                            ? 'bg-[#161514] text-white'
+                            : 'text-[#1A1A1A] hover:bg-white'
+                        }`}
+                      >
+                        {lang === 'en' ? cat.label : cat.labelBn || cat.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              <p className="text-[11px] uppercase tracking-[0.16em] text-neutral-500 font-semibold mt-6 mb-2.5">
-                {lang === 'en' ? 'Services' : 'সেবা'}
-              </p>
-              <div className="space-y-1">
+              {/* Accordion 2: Discover & Offers */}
+              <div className="mt-2 border-b border-neutral-200 pb-3">
+                <button
+                  type="button"
+                  onClick={() => setMobileAccordion((prev) => (prev === 'discover' ? '' : 'discover'))}
+                  className="w-full flex items-center justify-between py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#1A1A1A]/75 cursor-pointer"
+                >
+                  <span>{lang === 'en' ? 'Curated & Offers' : 'বাছাইকৃত ও অফার'}</span>
+                  <ChevronDown
+                    className={`w-4 h-4 transition-transform ${
+                      mobileAccordion === 'discover' ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {mobileAccordion === 'discover' && (
+                  <div className="space-y-1 mt-1.5">
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection('curated-lines')}
+                      className="w-full text-left px-3 py-2 rounded-lg text-sm text-[#1A1A1A] hover:bg-white cursor-pointer"
+                    >
+                      {t.curatedLinesKicker}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection('flash-sale')}
+                      className="w-full text-left px-3 py-2 rounded-lg text-sm text-[#1A1A1A] hover:bg-white cursor-pointer"
+                    >
+                      {t.flashSaleTitle}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection('bestsellers')}
+                      className="w-full text-left px-3 py-2 rounded-lg text-sm text-[#1A1A1A] hover:bg-white cursor-pointer"
+                    >
+                      {t.bestsellersTitle}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection('loyalty-showcase')}
+                      className="w-full text-left px-3 py-2 rounded-lg text-sm text-[#1A1A1A] hover:bg-white flex items-center gap-2 cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-[#C8A165]" />
+                      <span>{t.loyaltyKicker}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Services */}
+              <div className="mt-4 space-y-1">
                 <button
                   type="button"
                   onClick={() => {
                     setMobileMenuOpen(false);
                     onOpenTrackOrder();
                   }}
-                  className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-[#121212] hover:bg-[#F5EFE6] cursor-pointer"
+                  className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium text-[#1A1A1A] hover:bg-white cursor-pointer"
                 >
                   <span className="inline-flex items-center gap-2.5">
-                    <Package className="w-4 h-4 text-[#0D2B22]" />
+                    <Package className="w-4 h-4 text-[#C8A165]" />
                     <span>{t.trackOrder}</span>
                   </span>
                 </button>
@@ -543,14 +684,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                     setMobileMenuOpen(false);
                     onOpenWishlist();
                   }}
-                  className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-[#121212] hover:bg-[#F5EFE6] cursor-pointer"
+                  className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium text-[#1A1A1A] hover:bg-white cursor-pointer"
                 >
                   <span className="inline-flex items-center gap-2.5">
-                    <Heart className="w-4 h-4 text-[#0D2B22]" />
+                    <Heart className="w-4 h-4 text-[#C8A165]" />
                     <span>{t.yourWishlist}</span>
                   </span>
                   {wishlistCount > 0 && (
-                    <span className="px-2 py-0.5 rounded-full bg-[#0D2B22] text-white text-[11px] font-semibold tabular-nums">
+                    <span className="px-2 py-0.5 rounded-full bg-[#C8A165] text-white text-[11px] font-semibold tabular-nums">
                       {wishlistCount}
                     </span>
                   )}
@@ -560,17 +701,31 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             <div className="pt-4 border-t border-neutral-200 space-y-2.5">
               {user ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    onNavigate('/profile');
-                  }}
-                  className="w-full h-11 rounded-full bg-[#161514] text-white text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <User className="w-4 h-4" />
-                  <span>{lang === 'en' ? 'My Profile' : 'আমার প্রোফাইল'}</span>
-                </button>
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onNavigate('/profile');
+                    }}
+                    className="w-full h-10 rounded-full bg-[#161514] text-white text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <User className="w-4 h-4" />
+                    <span>{t.yourOrders}</span>
+                  </button>
+                  {onLogout && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onLogout();
+                      }}
+                      className="w-full h-9 rounded-full border border-neutral-200 text-xs font-medium text-[#8E2424] cursor-pointer"
+                    >
+                      {t.logout}
+                    </button>
+                  )}
+                </div>
               ) : (
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -579,7 +734,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       setMobileMenuOpen(false);
                       onOpenAuth('login');
                     }}
-                    className="h-10 rounded-full border border-neutral-300 text-[#121212] text-sm font-medium cursor-pointer"
+                    className="h-10 rounded-full border border-neutral-300 bg-white text-[#1A1A1A] text-sm font-medium cursor-pointer"
                   >
                     {t.signIn}
                   </button>
@@ -591,11 +746,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                     }}
                     className="h-10 rounded-full bg-[#161514] text-white text-sm font-medium cursor-pointer"
                   >
-                    {lang === 'en' ? 'Sign Up' : 'সাইন আপ'}
+                    {t.signUp}
                   </button>
                 </div>
               )}
-              <p className="text-[11px] text-center text-neutral-500">{t.slogan}</p>
+              <p className="text-[11px] text-center text-[#1A1A1A]/55">{t.slogan}</p>
             </div>
           </nav>
         </div>

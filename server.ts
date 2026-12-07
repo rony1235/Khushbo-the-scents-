@@ -7,6 +7,8 @@ import {
   DEFAULT_CAMPAIGNS,
   DEFAULT_CATEGORIES,
   DEFAULT_COUPONS,
+  DEFAULT_POLICY_PAGES,
+  DEFAULT_SCENT_FAMILIES,
   DEFAULT_SITE_SETTINGS,
   DEFAULT_TESTIMONIALS_META,
   HERO_SLIDES,
@@ -26,9 +28,15 @@ import type {
   OrderItemReceipt,
   OrderRecord,
   OrderStatus,
+  PolicyClause,
+  PolicyFaqItem,
+  PolicyHighlightCard,
+  PolicyPagesConfig,
   Product,
   ProductCategory,
   ProductSizeOption,
+  ScentFamily,
+  ScentFamilyItem,
   SiteSettings,
   Testimonial,
   TestimonialsConfig,
@@ -66,6 +74,7 @@ interface StoreData {
   testimonials: Testimonial[];
   testimonialsMeta: TestimonialsConfig;
   categories: CategoryCard[];
+  scentFamilies: ScentFamilyItem[];
   campaign: CampaignConfig;
   campaigns: CampaignConfig[];
   coupons: Coupon[];
@@ -89,24 +98,52 @@ function cloneDefault<T>(val: T): T {
   return JSON.parse(JSON.stringify(val)) as T;
 }
 
+function sanitizeImageListServer(rawList: unknown, primaryFallback?: unknown): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  if (Array.isArray(rawList)) {
+    for (const item of rawList) {
+      const safe = isSafeMediaUrl(item);
+      if (safe && !seen.has(safe)) {
+        seen.add(safe);
+        result.push(safe);
+      }
+    }
+  }
+  const safeFallback = isSafeMediaUrl(primaryFallback);
+  if (safeFallback && !seen.has(safeFallback) && result.length === 0) {
+    result.push(safeFallback);
+  }
+  return result;
+}
+
 function normalizeProduct(p: Product): Product {
   const discountType = p.discountType ?? (p.discountPercent ? 'percent' : 'none');
   const discountValue =
     discountType === 'none' ? 0 : Math.max(0, Number(p.discountValue ?? p.discountPercent ?? 0));
   const hasDiscount = discountType !== 'none' && discountValue > 0;
+  const baseImages = sanitizeImageListServer(p.images, p.image);
+  const primaryImage = baseImages[0] || isSafeMediaUrl(p.image) || '/images/ar-rizq.jpg';
   return {
     ...p,
+    image: primaryImage,
+    images: baseImages.length > 0 ? baseImages : [primaryImage],
     discountType: hasDiscount ? discountType : 'none',
     discountValue: hasDiscount ? discountValue : 0,
     discountPercent: hasDiscount && discountType === 'percent' ? discountValue : undefined,
     isFreeDelivery: Boolean(p.isFreeDelivery),
     isFeatured: Boolean(p.isFeatured),
-    sizes: (Array.isArray(p.sizes) ? p.sizes : []).map((s) => ({
-      ...s,
-      originalPrice: hasDiscount ? s.originalPrice : undefined,
-      stock: typeof s.stock === 'number' && Number.isFinite(s.stock) ? Math.max(0, Math.floor(s.stock)) : 20,
-      sold: typeof s.sold === 'number' && Number.isFinite(s.sold) ? Math.max(0, Math.floor(s.sold)) : 0,
-    })),
+    sizes: (Array.isArray(p.sizes) ? p.sizes : []).map((s) => {
+      const sizeImages = sanitizeImageListServer(s.images, s.image);
+      return {
+        ...s,
+        image: sizeImages[0] || isSafeMediaUrl(s.image),
+        images: sizeImages.length > 0 ? sizeImages : undefined,
+        originalPrice: hasDiscount ? s.originalPrice : undefined,
+        stock: typeof s.stock === 'number' && Number.isFinite(s.stock) ? Math.max(0, Math.floor(s.stock)) : 20,
+        sold: typeof s.sold === 'number' && Number.isFinite(s.sold) ? Math.max(0, Math.floor(s.sold)) : 0,
+      };
+    }),
   };
 }
 
@@ -398,6 +435,7 @@ function createInitialStore(): StoreData {
     testimonials: cloneDefault(TESTIMONIALS),
     testimonialsMeta: cloneDefault(DEFAULT_TESTIMONIALS_META),
     categories: cloneDefault(DEFAULT_CATEGORIES),
+    scentFamilies: cloneDefault(DEFAULT_SCENT_FAMILIES),
     campaign: cloneDefault(DEFAULT_CAMPAIGN),
     campaigns: cloneDefault(DEFAULT_CAMPAIGNS),
     coupons: cloneDefault(DEFAULT_COUPONS),
@@ -452,6 +490,19 @@ function ensureStore(): StoreData {
         ? parsed.categories
         : ((needsResave = true), cloneDefault(DEFAULT_CATEGORIES));
 
+    const scentFamilies: ScentFamilyItem[] = Array.isArray(parsed.scentFamilies)
+      ? parsed.scentFamilies
+          .filter(
+            (sf): sf is ScentFamilyItem =>
+              Boolean(sf && typeof sf === 'object' && typeof sf.id === 'string' && typeof sf.name === 'string')
+          )
+          .map((sf) => ({
+            id: sf.id.trim(),
+            name: sf.name.trim(),
+            nameBn: typeof sf.nameBn === 'string' && sf.nameBn.trim() ? sf.nameBn.trim() : sf.name.trim(),
+          }))
+      : ((needsResave = true), cloneDefault(DEFAULT_SCENT_FAMILIES));
+
     const legacyCampaign =
       parsed.campaign && typeof parsed.campaign === 'object'
         ? {
@@ -502,10 +553,17 @@ function ensureStore(): StoreData {
     });
     const campaign = campaigns.find((c) => c.enabled) || campaigns[0] || legacyCampaign;
 
-    const siteSettings =
+    const rawSiteSettings =
       parsed.siteSettings && typeof parsed.siteSettings === 'object'
         ? { ...cloneDefault(DEFAULT_SITE_SETTINGS), ...parsed.siteSettings }
         : ((needsResave = true), cloneDefault(DEFAULT_SITE_SETTINGS));
+    const siteSettings: SiteSettings = {
+      ...rawSiteSettings,
+      policyPages: sanitizePolicyPagesInput(
+        rawSiteSettings.policyPages,
+        cloneDefault(DEFAULT_POLICY_PAGES)
+      ),
+    };
 
     const normalizedOrders: OrderRecord[] = Array.isArray(parsed.orders)
       ? parsed.orders.map((ord) => {
@@ -544,6 +602,7 @@ function ensureStore(): StoreData {
       testimonials,
       testimonialsMeta,
       categories,
+      scentFamilies,
       campaign,
       campaigns,
       coupons,
@@ -682,12 +741,198 @@ function isSafeMediaUrl(url: unknown): string | undefined {
   return undefined;
 }
 
+function sanitizeSocialUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  const withProtocol = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : !trimmed.includes(':') && trimmed.includes('.')
+    ? `https://${trimmed}`
+    : trimmed;
+  try {
+    const parsed = new URL(withProtocol);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return withProtocol;
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+function cleanStr(val: unknown, fallback: string, maxLen = 8000): string {
+  if (typeof val !== 'string') return fallback;
+  return val.trim().slice(0, maxLen);
+}
+
+function cleanHighlightCard(
+  raw: unknown,
+  fallback: PolicyHighlightCard
+): PolicyHighlightCard {
+  const c = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  return {
+    title: cleanStr(c.title, fallback.title, 300),
+    titleBn: cleanStr(c.titleBn, fallback.titleBn, 300),
+    description: cleanStr(c.description, fallback.description, 4000),
+    descriptionBn: cleanStr(c.descriptionBn, fallback.descriptionBn, 4000),
+  };
+}
+
+function cleanCardList(
+  raw: unknown,
+  fallback: PolicyHighlightCard[]
+): PolicyHighlightCard[] {
+  if (!Array.isArray(raw)) return fallback.map((item) => ({ ...item }));
+  return fallback.map((defCard, idx) => cleanHighlightCard(raw[idx], defCard));
+}
+
+function cleanClauseList(raw: unknown, fallback: PolicyClause[]): PolicyClause[] {
+  if (!Array.isArray(raw)) return fallback.map((c) => ({ ...c }));
+  const next: PolicyClause[] = [];
+  for (let i = 0; i < raw.length && i < 30; i++) {
+    const item = raw[i] as Record<string, unknown> | null;
+    if (!item || typeof item !== 'object') continue;
+    const title = cleanStr(item.title, '', 300);
+    const titleBn = cleanStr(item.titleBn, '', 300);
+    const body = cleanStr(item.body, '', 8000);
+    const bodyBn = cleanStr(item.bodyBn, '', 8000);
+    if (!title && !titleBn && !body && !bodyBn) continue;
+    next.push({
+      id:
+        typeof item.id === 'string' && item.id.trim()
+          ? item.id.trim().slice(0, 80)
+          : `clause-${i + 1}-${Date.now()}`,
+      title: title || titleBn,
+      titleBn: titleBn || title,
+      body,
+      bodyBn: bodyBn || body,
+    });
+  }
+  return next;
+}
+
+function cleanFaqList(raw: unknown, fallback: PolicyFaqItem[]): PolicyFaqItem[] {
+  if (!Array.isArray(raw)) return fallback.map((f) => ({ ...f }));
+  const next: PolicyFaqItem[] = [];
+  for (let i = 0; i < raw.length && i < 30; i++) {
+    const item = raw[i] as Record<string, unknown> | null;
+    if (!item || typeof item !== 'object') continue;
+    const question = cleanStr(item.question, '', 500);
+    const questionBn = cleanStr(item.questionBn, '', 500);
+    const answer = cleanStr(item.answer, '', 4000);
+    const answerBn = cleanStr(item.answerBn, '', 4000);
+    if (!question && !questionBn && !answer && !answerBn) continue;
+    next.push({
+      id:
+        typeof item.id === 'string' && item.id.trim()
+          ? item.id.trim().slice(0, 80)
+          : `faq-${i + 1}-${Date.now()}`,
+      question: question || questionBn,
+      questionBn: questionBn || question,
+      answer,
+      answerBn: answerBn || answer,
+    });
+  }
+  return next;
+}
+
+function sanitizePolicyPagesInput(
+  raw: unknown,
+  fallback: PolicyPagesConfig = DEFAULT_POLICY_PAGES
+): PolicyPagesConfig {
+  const src = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const rRaw = (src.refundPolicy && typeof src.refundPolicy === 'object'
+    ? src.refundPolicy
+    : {}) as Record<string, unknown>;
+  const pRaw = (src.privacyPolicy && typeof src.privacyPolicy === 'object'
+    ? src.privacyPolicy
+    : {}) as Record<string, unknown>;
+  const tRaw = (src.termsConditions && typeof src.termsConditions === 'object'
+    ? src.termsConditions
+    : {}) as Record<string, unknown>;
+  const hRaw = (src.helpContact && typeof src.helpContact === 'object'
+    ? src.helpContact
+    : {}) as Record<string, unknown>;
+
+  const fb = fallback;
+  return {
+    refundPolicy: {
+      eyebrow: cleanStr(rRaw.eyebrow, fb.refundPolicy.eyebrow, 200),
+      eyebrowBn: cleanStr(rRaw.eyebrowBn, fb.refundPolicy.eyebrowBn, 200),
+      title: cleanStr(rRaw.title, fb.refundPolicy.title, 300),
+      titleBn: cleanStr(rRaw.titleBn, fb.refundPolicy.titleBn, 300),
+      subtitle: cleanStr(rRaw.subtitle, fb.refundPolicy.subtitle, 1000),
+      subtitleBn: cleanStr(rRaw.subtitleBn, fb.refundPolicy.subtitleBn, 1000),
+      leftCard: cleanHighlightCard(rRaw.leftCard, fb.refundPolicy.leftCard),
+      rightCard: cleanHighlightCard(rRaw.rightCard, fb.refundPolicy.rightCard),
+      clauses: cleanClauseList(rRaw.clauses, fb.refundPolicy.clauses),
+      ctaTitle: cleanStr(rRaw.ctaTitle, fb.refundPolicy.ctaTitle, 300),
+      ctaTitleBn: cleanStr(rRaw.ctaTitleBn, fb.refundPolicy.ctaTitleBn, 300),
+      ctaSubtitle: cleanStr(rRaw.ctaSubtitle, fb.refundPolicy.ctaSubtitle, 600),
+      ctaSubtitleBn: cleanStr(rRaw.ctaSubtitleBn, fb.refundPolicy.ctaSubtitleBn, 600),
+    },
+    privacyPolicy: {
+      eyebrow: cleanStr(pRaw.eyebrow, fb.privacyPolicy.eyebrow, 200),
+      eyebrowBn: cleanStr(pRaw.eyebrowBn, fb.privacyPolicy.eyebrowBn, 200),
+      title: cleanStr(pRaw.title, fb.privacyPolicy.title, 300),
+      titleBn: cleanStr(pRaw.titleBn, fb.privacyPolicy.titleBn, 300),
+      subtitle: cleanStr(pRaw.subtitle, fb.privacyPolicy.subtitle, 1000),
+      subtitleBn: cleanStr(pRaw.subtitleBn, fb.privacyPolicy.subtitleBn, 1000),
+      cards: cleanCardList(pRaw.cards, fb.privacyPolicy.cards),
+      clauses: cleanClauseList(pRaw.clauses, fb.privacyPolicy.clauses),
+    },
+    termsConditions: {
+      eyebrow: cleanStr(tRaw.eyebrow, fb.termsConditions.eyebrow, 200),
+      eyebrowBn: cleanStr(tRaw.eyebrowBn, fb.termsConditions.eyebrowBn, 200),
+      title: cleanStr(tRaw.title, fb.termsConditions.title, 300),
+      titleBn: cleanStr(tRaw.titleBn, fb.termsConditions.titleBn, 300),
+      subtitle: cleanStr(tRaw.subtitle, fb.termsConditions.subtitle, 1000),
+      subtitleBn: cleanStr(tRaw.subtitleBn, fb.termsConditions.subtitleBn, 1000),
+      cards: cleanCardList(tRaw.cards, fb.termsConditions.cards),
+      clauses: cleanClauseList(tRaw.clauses, fb.termsConditions.clauses),
+    },
+    helpContact: {
+      eyebrow: cleanStr(hRaw.eyebrow, fb.helpContact.eyebrow, 200),
+      eyebrowBn: cleanStr(hRaw.eyebrowBn, fb.helpContact.eyebrowBn, 200),
+      title: cleanStr(hRaw.title, fb.helpContact.title, 300),
+      titleBn: cleanStr(hRaw.titleBn, fb.helpContact.titleBn, 300),
+      subtitle: cleanStr(hRaw.subtitle, fb.helpContact.subtitle, 1000),
+      subtitleBn: cleanStr(hRaw.subtitleBn, fb.helpContact.subtitleBn, 1000),
+      studioKicker: cleanStr(hRaw.studioKicker, fb.helpContact.studioKicker, 200),
+      studioKickerBn: cleanStr(hRaw.studioKickerBn, fb.helpContact.studioKickerBn, 200),
+      studioHeading: cleanStr(hRaw.studioHeading, fb.helpContact.studioHeading, 300),
+      studioHeadingBn: cleanStr(hRaw.studioHeadingBn, fb.helpContact.studioHeadingBn, 300),
+      studioIntro: cleanStr(hRaw.studioIntro, fb.helpContact.studioIntro, 1000),
+      studioIntroBn: cleanStr(hRaw.studioIntroBn, fb.helpContact.studioIntroBn, 1000),
+      address: cleanStr(hRaw.address, fb.helpContact.address, 400),
+      email: cleanStr(hRaw.email, fb.helpContact.email, 200),
+      phone: cleanStr(hRaw.phone, fb.helpContact.phone, 80),
+      businessHours: cleanStr(hRaw.businessHours, fb.helpContact.businessHours, 200),
+      businessHoursBn: cleanStr(hRaw.businessHoursBn, fb.helpContact.businessHoursBn, 200),
+      faqs: cleanFaqList(hRaw.faqs, fb.helpContact.faqs),
+    },
+  };
+}
+
 // Strictly strip exact stock counts and sold counts from public responses
 function sanitizeProductForPublic(product: Product): Product {
   return {
     ...product,
+    images:
+      Array.isArray(product.images) && product.images.length > 0
+        ? product.images
+        : product.image
+        ? [product.image]
+        : [],
     sizes: product.sizes.map((s) => {
       const stockNum = typeof s.stock === 'number' ? s.stock : 0;
+      const sizeImages =
+        Array.isArray(s.images) && s.images.length > 0
+          ? s.images
+          : s.image
+          ? [s.image]
+          : undefined;
       const publicSize: ProductSizeOption = {
         label: s.label,
         labelBn: s.labelBn,
@@ -696,7 +941,8 @@ function sanitizeProductForPublic(product: Product): Product {
         bottleScale: s.bottleScale,
         vesselSubtitle: s.vesselSubtitle,
         vesselSubtitleBn: s.vesselSubtitleBn,
-        image: s.image,
+        image: sizeImages?.[0] || s.image,
+        images: sizeImages,
         inStock: stockNum > 0,
       };
       return publicSize;
@@ -816,11 +1062,8 @@ function sanitizeProductInput(raw: unknown, existing?: Product): Product | null 
   const categoryRaw = typeof r.category === 'string' ? r.category.trim().toLowerCase() : 'perfume';
   const category: ProductCategory = slugify(categoryRaw) || 'perfume';
 
-  const scentRaw = typeof r.scentFamily === 'string' ? r.scentFamily.trim() : 'oud-woody';
-  const scentFamily =
-    scentRaw === 'amber-spice' || scentRaw === 'floral-fresh' || scentRaw === 'signature-set'
-      ? scentRaw
-      : 'oud-woody';
+  const scentRaw = typeof r.scentFamily === 'string' ? r.scentFamily.trim().toLowerCase() : 'woody-oud';
+  const scentFamily: ScentFamily = slugify(scentRaw) || 'woody-oud';
 
   const discountTypeRaw = typeof r.discountType === 'string' ? r.discountType : 'none';
   const parsedDiscountType =
@@ -848,6 +1091,7 @@ function sanitizeProductInput(raw: unknown, existing?: Product): Product | null 
     if (!label || !Number.isFinite(price) || price < 0) continue;
     const stock = Number.isFinite(Number(s.stock)) ? Math.max(0, Math.floor(Number(s.stock))) : 0;
     const sold = Number.isFinite(Number(s.sold)) ? Math.max(0, Math.floor(Number(s.sold))) : 0;
+    const sizeImages = sanitizeImageListServer(s.images, s.image);
     sizes.push({
       label,
       labelBn: typeof s.labelBn === 'string' && s.labelBn.trim() ? s.labelBn.trim() : label,
@@ -872,7 +1116,8 @@ function sanitizeProductInput(raw: unknown, existing?: Product): Product | null 
         typeof s.vesselSubtitleBn === 'string' && s.vesselSubtitleBn.trim()
           ? s.vesselSubtitleBn.trim()
           : `${label} বোতল`,
-      image: isSafeMediaUrl(s.image),
+      image: sizeImages[0],
+      images: sizeImages.length > 0 ? sizeImages : undefined,
       stock,
       sold,
     });
@@ -892,7 +1137,9 @@ function sanitizeProductInput(raw: unknown, existing?: Product): Product | null 
       ? slugify(r.id.trim())
       : `${slugify(name) || 'scent'}-${crypto.randomBytes(2).toString('hex')}`);
 
-  const safeImage = isSafeMediaUrl(r.image) || existing?.image || '/images/ar-rizq.jpg';
+  const baseGallery = sanitizeImageListServer(r.images, r.image);
+  const safeImage = baseGallery[0] || isSafeMediaUrl(r.image) || existing?.image || '/images/ar-rizq.jpg';
+  const safeImages = baseGallery.length > 0 ? baseGallery : [safeImage];
 
   const splitNotes = (val: unknown, fallback: string[]) =>
     Array.isArray(val)
@@ -947,6 +1194,7 @@ function sanitizeProductInput(raw: unknown, existing?: Product): Product | null 
         ? r.projectionBn.trim()
         : 'আকর্ষণীয় প্রজেকশন',
     image: safeImage,
+    images: safeImages,
     customArt:
       r.customArt === 'mind' || r.customArt === 'white-oudh'
         ? r.customArt
@@ -1025,10 +1273,96 @@ async function createServer() {
       ),
       testimonialsMeta: store.testimonialsMeta,
       categories: store.categories,
+      scentFamilies: store.scentFamilies,
       campaign: store.campaigns.find((c) => c.enabled) || store.campaigns[0] || store.campaign,
       campaigns: store.campaigns,
       siteSettings: sanitizeSiteSettingsForPublic(store.siteSettings),
     });
+  });
+
+  // Public Site Settings read endpoint
+  app.get('/api/settings', (_req, res) => {
+    const store = ensureStore();
+    res.json({
+      categories: store.categories,
+      siteSettings: sanitizeSiteSettingsForPublic(store.siteSettings),
+    });
+  });
+
+  // Public Scent Families read endpoint
+  app.get('/api/scent-families', (_req, res) => {
+    const store = ensureStore();
+    res.json({ scentFamilies: store.scentFamilies });
+  });
+
+  // Admin Scent Families create / update / delete endpoints
+  app.post('/api/scent-families', requireAdmin, (req, res) => {
+    const store = ensureStore();
+    const rawId = typeof req.body?.id === 'string' ? req.body.id.trim() : '';
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    const nameBnRaw = typeof req.body?.nameBn === 'string' ? req.body.nameBn.trim() : '';
+    if (!name) {
+      res.status(400).json({ error: 'Scent family name is required.' });
+      return;
+    }
+
+    if (rawId) {
+      const existing = store.scentFamilies.find((sf) => sf.id === rawId);
+      if (existing) {
+        existing.name = name;
+        existing.nameBn = nameBnRaw || name;
+        saveStore(store);
+        res.json({ scentFamily: existing, scentFamilies: store.scentFamilies });
+        return;
+      }
+    }
+
+    const baseSlug = slugify(rawId || name) || `scent-${crypto.randomBytes(2).toString('hex')}`;
+    let uniqueId = baseSlug;
+    let suffix = 2;
+    while (store.scentFamilies.some((sf) => sf.id === uniqueId)) {
+      uniqueId = `${baseSlug}-${suffix++}`;
+    }
+
+    const created: ScentFamilyItem = {
+      id: uniqueId,
+      name,
+      nameBn: nameBnRaw || name,
+    };
+    store.scentFamilies.push(created);
+    saveStore(store);
+    res.status(201).json({ scentFamily: created, scentFamilies: store.scentFamilies });
+  });
+
+  app.put('/api/scent-families/:id', requireAdmin, (req, res) => {
+    const store = ensureStore();
+    const target = store.scentFamilies.find((sf) => sf.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Scent family not found.' });
+      return;
+    }
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    const nameBnRaw = typeof req.body?.nameBn === 'string' ? req.body.nameBn.trim() : '';
+    if (!name) {
+      res.status(400).json({ error: 'Scent family name is required.' });
+      return;
+    }
+    target.name = name;
+    target.nameBn = nameBnRaw || name;
+    saveStore(store);
+    res.json({ scentFamily: target, scentFamilies: store.scentFamilies });
+  });
+
+  app.delete('/api/scent-families/:id', requireAdmin, (req, res) => {
+    const store = ensureStore();
+    const idx = store.scentFamilies.findIndex((sf) => sf.id === req.params.id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Scent family not found.' });
+      return;
+    }
+    store.scentFamilies.splice(idx, 1);
+    saveStore(store);
+    res.json({ deleted: true, scentFamilies: store.scentFamilies });
   });
 
   app.get('/api/products/:id', (req, res) => {
@@ -1740,6 +2074,7 @@ async function createServer() {
       testimonials: store.testimonials,
       testimonialsMeta: store.testimonialsMeta,
       categories: store.categories,
+      scentFamilies: store.scentFamilies,
       campaign: store.campaigns.find((c) => c.enabled) || store.campaigns[0] || store.campaign,
       campaigns: store.campaigns,
       coupons: store.coupons,
@@ -2324,6 +2659,17 @@ async function createServer() {
 
     if (req.body?.siteSettings && typeof req.body.siteSettings === 'object') {
       const s = req.body.siteSettings as Record<string, unknown>;
+      const nextFacebookUrl = sanitizeSocialUrl(s.facebookUrl);
+      const nextInstagramUrl = sanitizeSocialUrl(s.instagramUrl);
+      const nextTiktokUrl = sanitizeSocialUrl(s.tiktokUrl);
+      const nextPolicyPages =
+        s.policyPages !== undefined || req.body?.policyPages !== undefined
+          ? sanitizePolicyPagesInput(
+              s.policyPages ?? req.body?.policyPages,
+              store.siteSettings.policyPages || DEFAULT_POLICY_PAGES
+            )
+          : store.siteSettings.policyPages || DEFAULT_POLICY_PAGES;
+
       store.siteSettings = {
         whatsappNumber:
           typeof s.whatsappNumber === 'string' && s.whatsappNumber.trim()
@@ -2362,6 +2708,19 @@ async function createServer() {
           typeof s.sloganBn === 'string' && s.sloganBn.trim()
             ? s.sloganBn.trim()
             : store.siteSettings.sloganBn,
+        facebookUrl:
+          nextFacebookUrl !== undefined
+            ? nextFacebookUrl
+            : store.siteSettings.facebookUrl ?? '',
+        instagramUrl:
+          nextInstagramUrl !== undefined
+            ? nextInstagramUrl
+            : store.siteSettings.instagramUrl ?? '',
+        tiktokUrl:
+          nextTiktokUrl !== undefined
+            ? nextTiktokUrl
+            : store.siteSettings.tiktokUrl ?? '',
+        policyPages: nextPolicyPages,
         metaPixelId:
           typeof s.metaPixelId === 'string'
             ? s.metaPixelId.trim().replace(/[^0-9]/g, '')
@@ -2374,6 +2733,14 @@ async function createServer() {
           typeof s.metaTestEventCode === 'string'
             ? s.metaTestEventCode.trim()
             : store.siteSettings.metaTestEventCode || '',
+      };
+    } else if (req.body?.policyPages && typeof req.body.policyPages === 'object') {
+      store.siteSettings = {
+        ...store.siteSettings,
+        policyPages: sanitizePolicyPagesInput(
+          req.body.policyPages,
+          store.siteSettings.policyPages || DEFAULT_POLICY_PAGES
+        ),
       };
     }
 
