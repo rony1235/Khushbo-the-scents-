@@ -2,7 +2,11 @@
 nixPkgs = ["nodejs_22"]
 
 [phases.install]
-cmds = ["rm -f package-lock.json && npm_config_production=false npm install --include=dev --include=optional --no-audit --no-fund"]
+cmds = [
+  "rm -f package-lock.json",
+  "env -u NPM_CONFIG_PRODUCTION -u NODE_ENV -u NPM_CONFIG_OMIT -u NPM_CONFIG_OPTIONAL npm install --include=dev --include=optional --no-audit --no-fund",
+  "node -e \"require.resolve('@rolldown/binding-linux-x64-gnu')\" || env -u NPM_CONFIG_PRODUCTION -u NODE_ENV -u NPM_CONFIG_OMIT npm install --no-save --force @rolldown/binding-linux-x64-gnu @tailwindcss/oxide-linux-x64-gnu"
+]
 
 [start]
 cmd = "NODE_ENV=production ./node_modules/.bin/tsx server.ts"
