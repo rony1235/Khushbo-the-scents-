@@ -2063,8 +2063,37 @@ async function createServer() {
     res.json({ inquiries });
   }));
 
-  // Persistent image upload endpoint (stored in data/uploads/<uuid>.<ext>)
-  app.post('/api/admin/upload', requireAdmin, (req, res) => {
+  async function uploadToCloudinary(buf: Buffer, ext: string): Promise<string> {
+    const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
+    const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
+    const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
+    const timestamp = Math.floor(Date.now() / 1000).toString();
+    const folder = 'khushboo';
+    const signature = crypto
+      .createHash('sha1')
+      .update(`folder=${folder}&timestamp=${timestamp}${apiSecret}`)
+      .digest('hex');
+
+    const form = new FormData();
+    form.append('file', new Blob([new Uint8Array(buf)], { type: `image/${ext}` }), `upload.${ext}`);
+    form.append('api_key', apiKey!);
+    form.append('timestamp', timestamp);
+    form.append('folder', folder);
+    form.append('signature', signature);
+
+    const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName!)}/image/upload`, {
+      method: 'POST',
+      body: form,
+    });
+    const data = (await response.json()) as { secure_url?: string; error?: { message?: string } };
+    if (!response.ok || !data.secure_url) {
+      throw new Error(data.error?.message || `Cloudinary upload failed (${response.status}).`);
+    }
+    return data.secure_url;
+  }
+
+  // Persistent image upload endpoint (Cloudinary when configured, else data/uploads/<uuid>.<ext>)
+  app.post('/api/admin/upload', requireAdmin, asyncHandler(async (req, res) => {
     const dataUrl = typeof req.body?.dataUrl === 'string' ? req.body.dataUrl.trim() : '';
     if (!dataUrl || !dataUrl.startsWith('data:image/')) {
       res.status(400).json({ error: 'Invalid image payload.' });
@@ -2088,6 +2117,21 @@ async function createServer() {
       return;
     }
 
+    if (
+      process.env.CLOUDINARY_CLOUD_NAME?.trim() &&
+      process.env.CLOUDINARY_API_KEY?.trim() &&
+      process.env.CLOUDINARY_API_SECRET?.trim()
+    ) {
+      try {
+        const url = await uploadToCloudinary(buf, ext);
+        res.status(201).json({ url });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Cloudinary upload failed.';
+        res.status(502).json({ error: message });
+      }
+      return;
+    }
+
     if (!fs.existsSync(UPLOADS_DIR)) {
       fs.mkdirSync(UPLOADS_DIR, { recursive: true });
     }
@@ -2100,7 +2144,7 @@ async function createServer() {
 
     fs.writeFileSync(targetPath, buf);
     res.status(201).json({ url: `/uploads/${filename}` });
-  });
+  }));
 
   // Product CRUD
   app.post('/api/admin/products', requireAdmin, asyncHandler(async (req, res) => {
