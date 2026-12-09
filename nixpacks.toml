@@ -2,7 +2,7 @@
 nixPkgs = ["nodejs_22"]
 
 [phases.install]
-cmds = ["rm -f package-lock.json && npm install --no-audit --no-fund"]
+cmds = ["rm -f package-lock.json && npm_config_production=false npm install --include=dev --include=optional --no-audit --no-fund"]
 
 [start]
 cmd = "NODE_ENV=production ./node_modules/.bin/tsx server.ts"
